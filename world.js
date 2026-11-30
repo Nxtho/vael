@@ -1,6 +1,7 @@
 // Vael: the 3D cartoon valley, the sword and everything that moves.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeVertices, mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -475,7 +476,13 @@ let loaded = false;
 manager.onLoad = () => { loaded = true; $('#lbar').style.width = '100%'; $('#ltext').textContent = 'Ready';
   setTimeout(() => { $('#loader').classList.add('done'); document.body.classList.add('ready'); introT = 0; setTimeout(() => { $('#loader').style.display = 'none'; }, 1000); }, 300); };
 manager.onError = u => console.error('failed', u);
-const loader = new GLTFLoader(manager);
+const loader = new GLTFLoader(manager); loader.setMeshoptDecoder(MeshoptDecoder);
+// models ship meshopt-compressed and quantized; turn attributes back into plain floats so the shaders and geometry tools behave
+const dequant = root => root.traverse(o => { if (!o.isMesh || o.geometry.userData.deq) return; const g = o.geometry; g.userData.deq = true;
+  for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; if (a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute) continue;
+    const n = a.count, sz = a.itemSize, arr = new Float32Array(n * sz), get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < n; i++) for (let c = 0; c < sz; c++) arr[i * sz + c] = get[c].call(a, i);
+    g.setAttribute(k, new THREE.BufferAttribute(arr, sz)); } });
 const mixers = [];
 // The artifact host blocks fetch() of data: URIs, so rebuild each glTF JSON as an in-memory GLB and parse it directly.
 const loadModel = (url, onLoad) => {
@@ -488,7 +495,7 @@ const loadModel = (url, onLoad) => {
     dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.byteLength, true);
     dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); u8.set(enc, 20); u8.fill(0x20, 20 + enc.length, 20 + jl);
     dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004E4942, true); u8.set(bin, 28 + jl);
-    loader.parse(out, '', g => { try { onLoad(g); } catch (e) { console.error(e); } manager.itemEnd(url); }, fail);
+    loader.parse(out, '', g => { try { dequant(g.scene); onLoad(g); } catch (e) { console.error(e); } manager.itemEnd(url); }, fail);
   }).catch(fail);
 };
 
@@ -1037,17 +1044,18 @@ const pokePlanted = r => { r.hop = 1; sfx.voice(); const L = PL_SAYS(r.row.name)
 const plantedAt = () => { let best = null, bd = 1e9; for (const r of planted) { const h = ray.intersectObjects(r.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = r; } } return best; };
 
 /* ---------------- shop dressing: prints on the display clothes, text on the signs ---------------- */
-const SIGNS = {Sign_Tees: ['TEES', 1.0], Sign_Hoodies: ['HOODIES', 1.1], Sign_Pants: ['PANTS', .9], Sign_Socks: ['SOCKS', .8], Sign_Checkout: ['CHECKOUT', 1.3]};
-const signTex = text => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 128;
-  g.fillStyle = '#2b1d3a'; let f = 84; g.font = `800 ${f}px Gluten, cursive`; while (g.measureText(text).width > 470) { f -= 4; g.font = `800 ${f}px Gluten, cursive`; }
+const SIGNS = {Sign_Tees: ['TEES', 1.0], Sign_Hoodies: ['HOODIES', 1.1], Sign_Pants: ['PANTS', .9], Sign_Socks: ['SOCKS', .8], Sign_Checkout: ['CHECKOUT', 1.3], Sign_Open: ['OPEN', .5, '#fff6e6', .045]};
+const signTex = (text, col = '#2b1d3a') => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 128;
+  g.fillStyle = col; let f = 84; g.font = `800 ${f}px Gluten, cursive`; while (g.measureText(text).width > 470) { f -= 4; g.font = `800 ${f}px Gluten, cursive`; }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const ARTS = ['burrow', 'sword', 'moose', 'gnome'];
 const shopDressing = root => {
   root.updateMatrixWorld(true); let k = 0;
   const signs = []; root.traverse(o => { if (SIGNS[o.name]) signs.push(o); });
-  for (const o of signs) { const [txt, w] = SIGNS[o.name];
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w * .95, w * .95 / 4), new THREE.MeshBasicMaterial({map: signTex(txt), transparent: true, depthWrite: false}));
-    p.position.set(0, 0, .036); o.add(p); }
+  for (const o of signs) { const [txt, w, col, dz] = SIGNS[o.name];
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w * .95, w * .95 / 4), new THREE.MeshBasicMaterial({map: signTex(txt, col), transparent: true, depthWrite: false}));
+    p.position.set(0, 0, dz || .036); o.add(p); }
+  root.traverse(o => { if (o.isMesh && o.material && o.material.name === 'FairyBulb') { o.material.emissive = new THREE.Color(0xffc36a); o.material.emissiveIntensity = 1.5; } });
   root.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Print') {
     const host = o.parent && o.parent.children.find(c => c.isMesh && c.material && /^Disp/.test(c.material.name)), bg = host ? host.material.color.getHex() : 0xffffff;
     o.material = o.material.clone(); o.material.map = printTex(ARTS[k++ % ARTS.length], bg); o.material.transparent = true; o.material.alphaTest = .4; o.material.color.set(0xffffff); o.material.needsUpdate = true; } });

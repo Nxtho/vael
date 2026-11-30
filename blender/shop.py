@@ -9,6 +9,7 @@ from clothes_lib import tee, hoodie, pants, sock, hanger, Q
 Q['step'] = .09; Q['seg'] = 2
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '.'
 R90 = math.pi / 2
+R = math.radians
 _m = {}
 def reset():
     _m.clear(); bpy.ops.wm.read_factory_settings(use_empty=True); return bpy.context.scene
@@ -148,7 +149,7 @@ def on_wall(name, deg, inset=.35):
 fire = on_wall('Fireplace', 78, .4)
 part(stone, fire, (0, 0, .9), (1.9, .55, 1.8), bevel=.08)
 part(dark, fire, (0, -.08, .5), (.95, .6, .9))
-part(dark, fire, (0, -.12, .95), (.48, .48, .58), rot=(R90, 0, 0), shape='cyl', v=24, name='FireArch')
+part(M_('Soot', '#1e1210'), fire, (0, -.02, .95), (.48, .48, .3), rot=(R90, 0, 0), shape='cyl', v=24, name='FireArch')
 part(stone, fire, (0, -.3, .95), (.54, .54, .54), rot=(R90, 0, 0), shape='torus', minor=.13, name='FireRing')
 part(wood, fire, (0, -.35, 1.82), (2.2, .45, .13), bevel=.03)
 part(stone, fire, (0, -.55, .06), (2.1, .6, .12), bevel=.03)
@@ -205,7 +206,7 @@ for x in (-.9, .9):
 part(metal, hr, (0, 0, 1.9), (.03, .03, 1.86), rot=(0, R90, 0), shape='cyl', v=10, name='Rail')
 for k, c in enumerate(('Purple', 'Pink', 'Teal', 'Butter')):
     x = -.66 + k * .44; hd = holder(hr, (x, -.02 - k * .02, 1.78), (0, 0, math.radians(-6 + k * 4)), .48)
-    hanger(hd, wood, metal); hoodie(hd, G[c], PR, pocket_mat=G['Ink'] if c != 'Purple' else G['Pink'])
+    hanger(hd, wood, metal); hoodie(empty(sc, 'H', (0, 0, -.2), hd), G[c], PR, pocket_mat=G['Ink'] if c != 'Purple' else G['Pink'])
 signboard(hr, 'Sign_Hoodies', (0, .0, 2.25), 1.1)
 
 # --- pants on a wall rail (left, near the camera) ---
@@ -247,10 +248,43 @@ lan = empty(sc, 'DenLantern', (0, -.5, H + .55), room)
 part(dark, lan, (0, 0, .5), (.015, .015, 1.0), shape='cyl', v=8, name='TinyChain')
 part(glassm, lan, (0, 0, -.1), (.22, .22, .3), shape='cyl', v=8, name='LanternGlass')
 part(dark, lan, (0, 0, .12), (.28, .28, .16), shape='cone', v=8); part(dark, lan, (0, 0, -.28), (.25, .25, .06), shape='cyl', v=8)
-# a full-length mirror by the window, for trying things on
-mi = on_wall('Mirror', 56, .2)
-part(wood, mi, (0, 0, 1.0), (.62, .62, .62), rot=(R90, 0, 0), shape='torus', minor=.08, name='MirrorFrame').scale = (.8, 1, 1.55)
-part(M_('MirrorGlass', '#cfe8f6'), mi, (0, .02, 1.0), (.48, .48, .02), rot=(R90, 0, 0), shape='cyl', v=32, name='MirrorGlass').scale = (.8, 1, 1.55)
+# a full-length oval mirror by the window, for trying things on
+mi = on_wall('Mirror', 56, .22)
+fr = part(wood, mi, (0, 0, 1.05), (1, 1, 1), rot=(R90, 0, 0), shape='torus', minor=.07, maj=48, name='MirrorFrame'); fr.scale = (.45, 1, .85)
+gl = part(M_('MirrorGlass', '#bfe3f2'), mi, (0, .015, 1.05), (1, 1, 1), rot=(R90, 0, 0), shape='cyl', v=48, name='MirrorGlass'); gl.scale = (.43, .02, .83)
+for k, (x, z, w) in enumerate(((-.12, 1.25, .05), (-.02, 1.22, .025))):
+    st = part(M_('MirrorShine', '#ffffff'), mi, (x, -.01, z), (w, .005, .5), rot=(0, R(-28), 0), name='MirrorShine')
+part(dark, mi, (0, .02, .12), (.5, .3, .08), bevel=.02)
+# fairy lights strung round the top of the walls
+segs = 40
+for k in range(segs):
+    a = k / segs * 2 * math.pi; x, y = (RAD - .12) * math.cos(a), (RAD - .12) * math.sin(a)
+    if y < 0 and abs(x) < DR + .3: continue
+    z = 2.3 - .12 * abs(math.sin(k * math.pi / 2))
+    part(M_('FairyBulb', '#ffd98a'), room, (x, y, z), (.045, .045, .06), shape='sphere', name='FairyBulb')
+    part(dark, room, (x, y, z + .05), (.012, .012, .1), shape='cyl', v=6, name='TinyWire')
+# price tags on the shirt wall
+for (x, z) in ((-.44, 1.72), (.44, 1.72), (-.44, .92), (.44, .92)):
+    part(cream, sh, (x + .26, -.02, z - .2), (.12, .015, .08), rot=(0, R(12), 0), bevel=.005, name='PriceTag')
+    part(M_('Rope', '#e8d3a2'), sh, (x + .2, -.02, z - .1), (.005, .005, .14), rot=(0, R(30), 0), shape='cyl', v=4, name='TinyString')
+# a sleeping cat curled up on the pants bench
+cat = empty(sc, 'Cat', (.35, -.3, .72), pr)
+catM = M_('CatFur', '#f2a65a'); catD = M_('CatStripe', '#c97b38')
+part(catM, cat, (0, 0, .09), (.24, .18, .1), shape='sphere', v=20)
+part(catM, cat, (-.2, -.02, .11), (.1, .1, .09), shape='sphere', v=16, name='CatHead')
+for sx in (-1, 1): part(catM, cat, (-.23, sx * .05, .19), (.035, .03, .05), shape='cone', v=8, name='CatEar')
+part(catM, cat, (.1, .17, .05), (.2, .035, .035), rot=(0, 0, R(30)), shape='sphere', v=12, name='CatTail')
+for k in range(3): part(catD, cat, (-.02 + k * .09, 0, .18), (.025, .16, .015), shape='sphere', v=10, name='TinyStripe')
+for sx in (-1, 1): part(dark, cat, (-.29, sx * .035, .12), (.008, .02, .004), shape='sphere', v=8, name='TinyEye')
+# potted plant by the doorway and a little OPEN board
+pl = empty(sc, 'Plant', (-1.35, -RAD + .7, 0), room)
+part(M_('Pot', '#d9774f'), pl, (0, 0, .22), (.22, .22, .44), shape='cone', v=16, r2=.75)
+for k in range(7):
+    a = k * .9; part(leaf, pl, (math.cos(a) * .12, math.sin(a) * .12, .62 + (k % 3) * .1), (.09, .05, .22), rot=(math.cos(a) * .5, math.sin(a) * .5, a), shape='sphere', v=10, name='Leaf')
+ob = empty(sc, 'OpenBoard', (1.3, -RAD + .75, 0), room, rot=(0, 0, R(-20)))
+for sx in (-1, 1): part(wood, ob, (sx * .22, 0, .4), (.04, .04, .9), rot=(R(sx * 8), 0, 0), shape='cyl', v=6)
+part(M_('Chalk', '#2b2a35'), ob, (0, -.04, .6), (.5, .04, .42), bevel=.01, name='Sign_Open')
+part(wood, ob, (0, -.02, .6), (.56, .03, .48), bevel=.01)
 
 if '--render' in sys.argv:
     cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam
