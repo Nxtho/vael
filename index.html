@@ -155,6 +155,36 @@ html.den main,html.den footer,html.den .hint,html.den #gbub{visibility:hidden}
 html.pv #denexit,html.pv #dencart,html.pv .denhead{visibility:hidden}
 html.pv nav{z-index:38}
 html.den .cartpill{display:inline-flex}
+.pphoto{position:absolute;left:max(4vw,16px);top:50%;transform:translateY(-46%) scale(.96);width:min(500px,calc(100vw - 480px));aspect-ratio:4/5;margin:0;border:3px solid var(--ink);border-radius:24px;overflow:hidden;background:#d8cfc1;box-shadow:0 10px 0 var(--ink);transition:transform .45s cubic-bezier(.3,1.6,.5,1),opacity .25s}
+#pview.on .pphoto{transform:translateY(-50%)}
+.pphoto img{width:100%;height:100%;object-fit:cover;display:block}
+.pphoto figcaption{position:absolute;left:12px;bottom:12px;background:rgba(255,246,230,.92);border:2px solid var(--ink);border-radius:999px;padding:3px 10px;font:800 12px Nunito}
+#pview.m3d .pphoto{opacity:0;pointer-events:none}
+#pview:not(.m3d) #pcan{opacity:0}
+#pcan{transition:opacity .3s}
+.pmode{position:absolute;left:max(4vw,16px);top:86px;display:flex;border:3px solid var(--ink);border-radius:999px;overflow:hidden;box-shadow:0 4px 0 var(--ink);background:var(--paper);z-index:2}
+.pmode button{border:0;background:none;padding:8px 18px;font:800 14px Nunito;cursor:pointer;color:var(--ink)}
+.pmode button.on{background:var(--ink);color:var(--paper)}
+.szhead{display:flex;align-items:center;justify-content:space-between}
+.sglink{border:0;background:none;font:800 13px Nunito;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+#sizeui{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(43,29,58,.38);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#sizeui.on{opacity:1;visibility:visible}
+#sizeui .sgcard{width:min(620px,100%);max-width:none;max-height:calc(100vh - 32px);overflow:auto}
+.sgcard h3{font-size:30px;margin:2px 0 4px}
+.sgcard .x{position:absolute;right:12px;top:10px;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 22px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.sgunits{display:inline-flex;border:2.5px solid var(--ink);border-radius:999px;overflow:hidden;margin:6px 0 10px}
+.sgunits button{border:0;background:none;padding:5px 14px;font:800 13px Nunito;cursor:pointer}
+.sgunits button.on{background:var(--ink);color:var(--paper)}
+.sgwrap{overflow-x:auto;border:2.5px solid var(--ink);border-radius:14px;background:#fff}
+#sgtable{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+#sgtable th,#sgtable td{padding:8px 10px;text-align:center;border-bottom:1.5px solid rgba(43,29,58,.12)}
+#sgtable th{font:800 13px Nunito;background:var(--butter)}
+#sgtable td:first-child,#sgtable th:first-child{text-align:left;font-weight:800}
+#sgtable tr:last-child td{border-bottom:0}
+.sghow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;margin:14px 0 6px}
+.sghow svg{width:150px;height:150px}
+#sgsteps p{margin:4px 0;font-size:14px}
+@media(max-width:760px){.pphoto{left:12px;right:12px;width:auto;top:74px;transform:none;max-height:38vh;aspect-ratio:auto}#pview.on .pphoto{transform:none}.pphoto img{object-position:center 30%}.pmode{top:auto;bottom:calc(56vh + 22px);left:12px}.sghow{grid-template-columns:1fr}.sghow svg{margin:auto}}
 #gbub{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:6px 12px;font:800 15px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s;margin-top:-12px}
 #gbub::after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;margin-left:-6px;background:var(--paper);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 #gbub.on{opacity:1}
@@ -318,6 +348,8 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 <div id="hint3d" aria-hidden="true"></div>
 <div id="pview" role="dialog" aria-modal="true" aria-labelledby="pname">
   <canvas id="pcan" aria-hidden="true"></canvas>
+  <figure class="pphoto" id="pphoto"><img id="pimg" alt="" decoding="async"><figcaption>Placeholder photo · real product shots coming</figcaption></figure>
+  <div class="pmode" role="group" aria-label="View"><button type="button" data-m="photo" class="on">Photo</button><button type="button" data-m="3d">3D</button></div>
   <div class="card pcard">
     <button class="x" id="pclose" type="button" aria-label="Back to the shop">&times;</button>
     <span class="tag" id="pcat">Tees</span>
@@ -325,7 +357,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <p class="price"><b id="pprice"></b> <span class="ph">placeholder</span></p>
     <p id="pdesc"></p>
     <div class="jl">Colour</div><div class="swrow" id="pcols"></div>
-    <div class="jl">Size</div><div class="sizes" id="psizes"></div>
+    <div class="jl szhead">Size <button type="button" class="sglink" id="psg">Size guide</button></div><div class="sizes" id="psizes"></div>
     <div class="row"><button class="btn" id="padd" type="button">Add to cart</button><a class="btn alt" href="#top" data-cart>View cart</a></div>
     <div class="pnav" id="pnavw"><button type="button" id="pprev" aria-label="Previous">&lsaquo;</button><span id="pidx"></span><button type="button" id="pnext" aria-label="Next">&rsaquo;</button></div>
   </div>
@@ -388,6 +420,18 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
       <p>It's packing a little bag and heading out of the burrow now.</p>
       <div class="row"><button class="btn" id="kdone" type="button">Go and meet it</button></div>
     </div>
+  </div>
+</div>
+<div id="sizeui" role="dialog" aria-modal="true" aria-labelledby="sgtitle">
+  <div class="card sgcard">
+    <button class="x" id="sgclose" type="button" aria-label="Close">&times;</button>
+    <span class="tag" id="sgtag">Size guide</span>
+    <h3 id="sgtitle">Tees</h3>
+    <p class="small" id="sgnote"></p>
+    <div class="sgunits" role="group" aria-label="Units"><button type="button" data-u="cm" class="on">cm</button><button type="button" data-u="in">inches</button></div>
+    <div class="sgwrap"><table id="sgtable"></table></div>
+    <div class="sghow"><svg id="sgsvg" viewBox="0 0 200 200" aria-hidden="true"></svg><div id="sgsteps"></div></div>
+    <p class="small">Placeholder measurements until the first samples arrive. Best tip: lay a top you already love flat and compare.</p>
   </div>
 </div>
 <div id="toast" role="status"></div>

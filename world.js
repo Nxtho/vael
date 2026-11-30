@@ -667,7 +667,7 @@ const SAYS = ['Oi!', 'Hehe!', 'Not the hat!', 'Wheee!', 'Hullo!', 'Busy, busy!',
 const bubble = $('#gbub'); let bubbleG = null, bubbleT = 0, hoverGnome = null, hoverBurrow = false;
 const gnomeAt = () => { ray.setFromCamera(ptr, camera); let best = null, bd = 1e9; for (const g of gnomes) { if (!g.o.visible) continue; const h = ray.intersectObjects(g.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = g; } } return best; };
 addEventListener('click', e => {
-  if (e.target.closest('a,button,input,.card,nav,#denui,#pview,#cartui,#checkout')) return;
+  if (e.target.closest('a,button,input,.card,nav,#denui,#pview,#cartui,#checkout,#sizeui')) return;
   if (mode === 'den') { if (pviewOpen) return; if (denHover) openHot(denHover); else if (denOpen) closeCard(); return; }
   if (mode !== 'valley') return;
   if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
@@ -894,7 +894,7 @@ const enterDen = () => { if (mode !== 'valley') return; mode = 'entering'; modeT
 const leaveDen = () => { if (mode !== 'den') return; mode = 'leavingOut'; modeT = 0; closeCard(); wipe.classList.add('closed'); sfx.swish(); };
 $('#denexit').addEventListener('click', leaveDen);
 document.querySelectorAll('[data-shop]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); enterDen(); }));
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (checkoutOpen) closeCheckout(); else if (cartOpen) closeCart(); else if (pviewOpen) closeProduct(); else if (denOpen) closeCard(); else leaveDen(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#sizeui').classList.contains('on')) { $('#sizeui').classList.remove('on'); return; } if (checkoutOpen) closeCheckout(); else if (cartOpen) closeCart(); else if (pviewOpen) closeProduct(); else if (denOpen) closeCard(); else leaveDen(); } });
 
 /* ---------------- the shop: catalogue, prints, gnome outfits ---------------- */
 // Placeholder catalogue. Swap names, prices and art once the real designs are ready.
@@ -1064,6 +1064,7 @@ const sizeStage = () => { if (!pviewR) return; const w = innerWidth, h = innerHe
 addEventListener('resize', sizeStage);
 const showProduct = () => {
   const p = pState.list[pState.i], cat = CATS[p.cat]; pState.col = pState.col && p.cols.includes(pState.col) ? pState.col : p.cols[0];
+  const pimg = $('#pimg'); pimg.onerror = () => { setMode('3d'); }; pimg.src = `img/${p.id}-${pState.col}.jpg`; pimg.alt = `${p.name} in ${pState.col}, placeholder photo`;
   $('#pcat').textContent = cat.label; $('#pname').textContent = p.name; $('#pprice').textContent = money(p.price) + ' AUD'; $('#pdesc').textContent = p.desc;
   $('#pidx').textContent = `${pState.i + 1} of ${pState.list.length}`; $('#pnavw').style.display = pState.list.length > 1 ? '' : 'none';
   const cw = $('#pcols'); cw.replaceChildren(...p.cols.map(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === pState.col ? ' on' : ''); b.style.background = '#' + COLS[c].toString(16).padStart(6, '0'); b.title = c; b.setAttribute('aria-label', c);
@@ -1091,7 +1092,7 @@ const openCategory = key => {
   const hot = denHot.find(h => h.name === {shirts: 'Hot_Shirts', hoodies: 'Hot_Hoodies', pants: 'Hot_Pants', socks: 'Hot_Socks'}[key]);
   if (hot) { denOpen = hot; hot.getWorldPosition(denFocus); }
   setupProductStage(); sizeStage(); pState.list = PRODUCTS.filter(p => p.cat === key); pState.i = 0; pState.col = ''; showProduct();
-  pviewOpen = true; pview.classList.add('on'); document.documentElement.classList.add('pv'); sfx.chime(79);
+  pviewOpen = true; setMode('photo'); pview.classList.add('on'); document.documentElement.classList.add('pv'); sfx.chime(79);
 };
 const closeProduct = () => { pviewOpen = false; pview.classList.remove('on'); document.documentElement.classList.remove('pv'); closeCard(); };
 const openHot = h => { if (h.name === 'Hot_Counter') { openCart(); return; } const key = {Hot_Shirts: 'shirts', Hot_Hoodies: 'hoodies', Hot_Pants: 'pants', Hot_Socks: 'socks'}[h.name]; if (key) openCategory(key); };
@@ -1101,11 +1102,48 @@ $('#pnext').addEventListener('click', () => { pState.i = (pState.i + 1) % pState
 $('#padd').addEventListener('click', () => { const p = pState.list[pState.i]; addToCart(p.id, pState.col, pState.size); toast(`${p.name} added`); sfx.chime(84);
   if (pGnome) { pGnome.userData.hop = 1; } });
 const renderProduct = dt => {
-  if (!pviewR) return; const tt = t;
+  if (!pviewR || !pview.classList.contains('m3d')) return; const tt = t;
   if (pGnome) { pGnome.userData.mx.update(dt); pGnome.userData.hop = Math.max(0, (pGnome.userData.hop || 0) - dt * 2); pGnome.position.y = Math.sin((pGnome.userData.hop || 0) * Math.PI) * .4; pGnome.rotation.y = .75 + Math.sin(tt * .5) * .15; }
   if (pItem) { pItem.rotation.y = -.2 + Math.sin(tt * .45) * .32; const it = pItem.userData.item; if (it) it.rotation.z = Math.sin(tt * 1.3) * .025; }
   pviewR.render(pScene, pCam);
 };
+
+
+/* ---------------- photo / 3D switch and the size guide ---------------- */
+const setMode = m => { pview.classList.toggle('m3d', m === '3d'); document.querySelectorAll('.pmode button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); };
+document.querySelectorAll('.pmode button').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.m); sfx.tick(); }));
+const SG = {
+  shirts: {title: 'Tees', note: 'Relaxed unisex fit. Measured with the tee laid flat.', cols: ['Size', 'Chest width', 'Length', 'Sleeve'],
+    rows: [['XS', 46, 69, 19], ['S', 49, 71, 20], ['M', 52, 74, 21], ['L', 55, 76, 22], ['XL', 58, 79, 23], ['XXL', 61, 81, 24]],
+    how: ['<b>Chest width:</b> straight across, 2.5 cm below the armpits.', '<b>Length:</b> from the highest point of the shoulder down to the hem.', '<b>Sleeve:</b> shoulder seam to the end of the sleeve.']},
+  hoodies: {title: 'Hoodies', note: 'Roomy unisex fit. Measured laid flat, not stretched.', cols: ['Size', 'Chest width', 'Length', 'Sleeve'],
+    rows: [['XS', 51, 66, 60], ['S', 54, 68, 61], ['M', 57, 71, 62], ['L', 60, 73, 63], ['XL', 63, 76, 64], ['XXL', 66, 78, 65]],
+    how: ['<b>Chest width:</b> straight across, 2.5 cm below the armpits.', '<b>Length:</b> from the top of the shoulder (not the hood) to the bottom of the waistband.', '<b>Sleeve:</b> shoulder seam to the end of the cuff.']},
+  pants: {title: 'Trackies', note: 'Elastic waist with a drawcord, so there is some give.', cols: ['Size', 'Waist (relaxed)', 'Hip', 'Inseam'],
+    rows: [['XS', 66, 96, 74], ['S', 70, 100, 76], ['M', 76, 106, 78], ['L', 82, 112, 79], ['XL', 88, 118, 80], ['XXL', 94, 124, 81]],
+    how: ['<b>Waist:</b> across the top of the waistband, doubled, without stretching.', '<b>Hip:</b> across the widest part, doubled.', '<b>Inseam:</b> crotch seam down to the bottom of the cuff.']},
+  socks: {title: 'Socks', note: 'Crew length. Pick by your usual shoe size.', cols: ['Size', "AU men's", "AU women's", 'EU'],
+    rows: [['S', '3 to 6', '5 to 8', '35 to 39'], ['M', '7 to 10', '9 to 12', '40 to 44'], ['L', '11 to 14', '13+', '45 to 49']],
+    how: ['<b>Between sizes?</b> Go up for comfort, down for a snugger fit.']}};
+let sgUnit = 'cm', sgCat = 'shirts';
+const sgDraw = () => { const g = SG[sgCat], conv = v => typeof v === 'number' ? (sgUnit === 'cm' ? v : (v / 2.54).toFixed(1)) : v;
+  $('#sgtitle').textContent = g.title; $('#sgnote').textContent = g.note; document.querySelector('.sgunits').style.display = sgCat === 'socks' ? 'none' : '';
+  const t = $('#sgtable'); t.replaceChildren();
+  const hr = document.createElement('tr'); g.cols.forEach((c, i) => { const th = document.createElement('th'); th.textContent = c + (i && sgCat !== 'socks' ? ` (${sgUnit})` : ''); hr.appendChild(th); }); t.appendChild(hr);
+  g.rows.forEach(r => { const tr = document.createElement('tr'); if (r[0] === pState.size) tr.style.background = 'rgba(47,224,198,.22)'; r.forEach(v => { const td = document.createElement('td'); td.textContent = conv(v); tr.appendChild(td); }); t.appendChild(tr); });
+  $('#sgsteps').innerHTML = g.how.map(x => `<p>${x}</p>`).join('');
+  const svg = $('#sgsvg'), INK = '#2b1d3a', A = (x1, y1, x2, y2, c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="4" stroke-linecap="round" marker-start="url(#ah)" marker-end="url(#ah)"/>`;
+  const defs = `<defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e2475b"/></marker></defs>`;
+  const shapes = {shirts: '<path d="M70 30l-40 22 16 30 16-8v96h76V74l16 8 16-30-40-22c-6 14-18 20-30 20s-24-6-30-20z" fill="#fff6e6" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' + A(66, 92, 134, 92, '#e2475b') + A(150, 36, 150, 168, '#e2475b'),
+    hoodies: '<path d="M76 36c0-20 48-20 48 0l40 22 12 92h-22l-8-60v80H54V90l-8 60H24l12-92z" fill="#c9a7ff" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' + A(60, 96, 140, 96, '#e2475b') + A(100, 44, 100, 168, '#e2475b'),
+    pants: '<path d="M60 20h80l12 166h-40l-12-110-12 110H48z" fill="#9fc0ff" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' + A(62, 34, 138, 34, '#e2475b') + A(112, 80, 124, 180, '#e2475b'),
+    socks: '<path d="M80 20h40v100l34 22c14 9 8 36-14 36H86c-18 0-24-18-16-30z" fill="#ffe08a" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/><path d="M80 40h40" stroke="#e2475b" stroke-width="8"/>'};
+  svg.innerHTML = defs + shapes[sgCat]; };
+const openSG = () => { sgCat = pState.list.length ? pState.list[pState.i].cat : 'shirts'; sgDraw(); $('#sizeui').classList.add('on'); sfx.pop(); };
+$('#psg').addEventListener('click', openSG);
+$('#sgclose').addEventListener('click', () => $('#sizeui').classList.remove('on'));
+$('#sizeui').addEventListener('click', e => { if (e.target.id === 'sizeui') e.target.classList.remove('on'); });
+document.querySelectorAll('.sgunits button').forEach(b => b.addEventListener('click', () => { sgUnit = b.dataset.u; document.querySelectorAll('.sgunits button').forEach(x => x.classList.toggle('on', x === b)); sgDraw(); }));
 
 /* ---------------- cart ---------------- */
 let cart = []; try { cart = JSON.parse(localStorage.getItem('vael-cart') || '[]'); } catch {}
