@@ -122,7 +122,7 @@ const toonify = (obj, {shadows = true, line = 1} = {}) => {
     const conv = m => toon(m.color.clone(), {name: m.name});
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     o.castShadow = shadows; o.receiveShadow = true;
-    if (!o.morphTargetInfluences) outline(o, 0, line);
+    if (!o.morphTargetInfluences && !/^Tiny/.test(o.name)) outline(o, 0, line);
   }
   return meshes;
 };
@@ -260,7 +260,10 @@ const pineGeo = mergeGeometries([new THREE.ConeGeometry(.95, 1.5, 8).translate(0
 // pines: scattered, plus two thick little forests
 const forest = (cx, cz, r, n) => { const o = []; for (let k = 0; k < n * 4 && o.length < n; k++) { const a = R(0, 6.283), d = Math.sqrt(R(0, r * r)), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!blocked(x, z)) o.push([x, groundY(x, z), z]); } return o; };
 const pineSpots = [...pickSpots(70, 13, 90), ...forest(-30, -26, 13, 40), ...forest(34, -40, 12, 30), ...forest(-48, 6, 10, 20)];
-const pines = instanced(pineGeo, toon(0xffffff, {wind: .015}), pineSpots, () => R(1.3, 2.8), .015, 1);
+const pineTop = mergeGeometries([new THREE.ConeGeometry(.95, 1.5, 8).translate(0, 1.4, 0), new THREE.ConeGeometry(.75, 1.25, 8).translate(0, 2.15, 0), new THREE.ConeGeometry(.5, 1, 8).translate(0, 2.8, 0)]);
+const pineTrunk = new THREE.CylinderGeometry(.13, .18, .85, 7).translate(0, .42, 0);
+const [pines, pineLogs] = multiInstanced([[pineTop, toon(0xffffff, {wind: .015}), 1], [pineTrunk, toon(0x8a5434, {wind: .015}), .9]], pineSpots, () => R(1.3, 2.8), .015);
+pines.castShadow = pineLogs.castShadow = true;
 const pineCols = [0x2f8a5e, 0x27794f, 0x3a9a64, 0x2d8270].map(c => new THREE.Color(c));
 pineSpots.forEach((_, i) => pines.setColorAt(i, pineCols[i % 4]));
 
@@ -515,10 +518,10 @@ const flock = (file, flocks, scale, speed, line = .9) => loadModel(file, gltf =>
       birds.push({o: b, f, a: a0 - i * .09 * Math.sign(f.w), dx: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (f.gap || 1.6), dy: R(-.5, .5), ph: R(0, 6)});
     } });
 });
-flock('bird.json', [{c: [-6, 12, -20], r: 26, w: .16, n: 3}, {c: [-30, 20, -70], r: 40, w: .08, n: 3}], [.8, 1.1], [1.2, 1.7]);
-flock('robin.json', [{c: [0, 8.5, -4], r: 14, w: .2, n: 3}, {c: [18, 11, -30], r: 18, w: -.14, n: 2}], [.85, 1.05], [1.3, 1.8]);
-flock('finch.json', [{c: [-4, 6.5, -8], r: 9, w: -.32, n: 5, gap: 1.1}, {c: [12, 9, -18], r: 11, w: .28, n: 4, gap: 1.1}], [.9, 1.1], [1.8, 2.4], .7);
-flock('gull.json', [{c: [-20, 24, -30], r: 42, w: .07, n: 3, gap: 3}, {c: [30, 28, -10], r: 36, w: -.06, n: 2, gap: 3}], [1.1, 1.3], [.6, .8], 1);
+flock('bird.json', [{c: [-6, 12, -20], r: 26, w: .16, n: 3, gap: 1}, {c: [-30, 20, -70], r: 40, w: .08, n: 3, gap: 1}], [.5, .62], [1.2, 1.7], .55);
+flock('robin.json', [{c: [0, 8.5, -4], r: 14, w: .2, n: 3, gap: 1}, {c: [18, 11, -30], r: 18, w: -.14, n: 2, gap: 1}], [.5, .62], [1.3, 1.8], .55);
+flock('finch.json', [{c: [-4, 6.5, -8], r: 9, w: -.32, n: 5, gap: .7}, {c: [12, 9, -18], r: 11, w: .28, n: 4, gap: .7}], [.5, .6], [1.8, 2.4], .5);
+flock('gull.json', [{c: [-20, 24, -30], r: 42, w: .07, n: 3, gap: 2.2}, {c: [30, 28, -10], r: 36, w: -.06, n: 2, gap: 2.2}], [.72, .85], [.6, .8], .7);
 let burrowGlass = [];
 loadModel('burrow.json', gltf => {
   const b = gltf.scene; b.position.copy(burLocal(0, 0, BUR.cut - .05)); b.rotation.y = BUR.yaw; b.scale.setScalar(BUR.k); toonify(b); scene.add(b);
@@ -557,9 +560,9 @@ const bees = [], flies = [];
 const nearFlowers = flowerSpots.filter(([x, , z]) => Math.hypot(x, z) < 14 && z < 1);
 const pickFlower = () => nearFlowers.length ? nearFlowers[Math.floor(Math.random() * nearFlowers.length)] : [R(-6, 6), 0, R(-6, 2)];
 loadModel('bee.json', gltf => {
-  toonify(gltf.scene, {shadows: false, line: .7});
+  toonify(gltf.scene, {shadows: false, line: .45});
   for (let i = 0; i < 12; i++) {
-    const b = gltf.scene.clone(true); b.scale.setScalar(R(.65, .85)); scene.add(b);
+    const b = gltf.scene.clone(true); b.scale.setScalar(R(.38, .48)); scene.add(b);
     const f = pickFlower(); const mx = playAll(b, gltf.animations, R(2.6, 3.4), R(0, 1));
     bees.push({o: b, c: new THREE.Vector3(f[0], f[1] + .55, f[2]), to: new THREE.Vector3(), a: R(0, 6), w: R(1.6, 2.6) * (i % 2 ? 1 : -1), r: R(.35, .9), t: R(0, 4), prev: new THREE.Vector3()});
   }
