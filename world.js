@@ -228,15 +228,35 @@ for (let i = 0; i < 22; i++) {
   addHill(Math.sin(a) * d, -Math.cos(a) * d, R(20, 36), R(7, 15), R(14, 24), i % 2 ? 0x86c486 : 0x7cbd80, false);
 }
 
-/* ---------------- mountains ---------------- */
-const mtnMat = toon(0xc3c6ee, {fog: false}), mtnShade = toon(0xadb2e6, {fog: false}), snowMat = toon(0xf7f8ff, {fog: false});
-for (let i = 0; i < 13; i++) {
-  const a = R(-1.3, 1.3), d = R(230, 300), h = R(38, 70), r = h * R(.5, .7);
-  const g = new THREE.Group(); g.position.set(Math.sin(a) * d, -2, -Math.cos(a) * d); g.rotation.y = R(0, 6);
-  const body = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), i % 3 ? mtnMat : mtnShade); body.position.y = h / 2;
-  const capH = h * .3, cap = new THREE.Mesh(new THREE.ConeGeometry(r * .3 + .6, capH, 6), snowMat); cap.position.y = h - capH / 2 + .2;
-  g.add(body, cap); outline(body, 0, 1.6); outline(cap, 0, 1.3); scene.add(g);
-}
+/* ---------------- Blender scenery kit ---------------- */
+let KIT = null; const kitWait = [];
+const onKit = f => KIT ? f(KIT) : kitWait.push(f);
+const kitParts = name => { const root = KIT.getObjectByName(name); root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), by = {};
+  root.traverse(o => { if (!o.isMesh) return; let g = o.geometry.clone(); for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); const mm = Array.isArray(o.material) ? o.material[0] : o.material, mn = (mm && mm.name) || 'Default';
+    (by[mn] = by[mn] || {g: [], c: mm && mm.color ? mm.color.clone() : new THREE.Color(1, 1, 1)}).g.push(g); });
+  return Object.entries(by).map(([n, v]) => ({name: n, color: v.c, geo: v.g.length > 1 ? mergeGeometries(v.g) : v.g[0]})); };
+const NOLINE = /^(Dot|Centre|GrassTint|FlowerStem)$/;
+const kitInstanced = (name, spots, scaleFn, wind, tints = {}, line = 1, shadow = true) => {
+  if (!spots.length) return {};
+  const mats = spots.map(p => { const sc = scaleFn(); Q.setFromAxisAngle(Yax, R(0, 6.28)); return new THREE.Matrix4().compose(V.set(p[0], p[1], p[2]), Q, Sv.set(sc, sc * R(.92, 1.1), sc)); });
+  const out = {};
+  for (const part of kitParts(name)) {
+    const tint = tints[part.name], im = new THREE.InstancedMesh(part.geo, toon(tint ? 0xffffff : part.color, {wind}), spots.length);
+    mats.forEach((m, i) => { im.setMatrixAt(i, m); if (tint) im.setColorAt(i, tint[i % tint.length]); });
+    im.castShadow = shadow; im.receiveShadow = true; scene.add(im);
+    if (line && !NOLINE.test(part.name)) outline(im, wind, line * (part.name === 'PetalTint' ? .5 : 1));
+    out[part.name] = im;
+  }
+  return out;
+};
+
+/* ---------------- mountains (Blender kit) ---------------- */
+const mtnSpots = [];
+for (let i = 0; i < 13; i++) { const a = R(-1.3, 1.3), d = R(230, 300), h = R(38, 70), r = h * R(.5, .7); mtnSpots.push({x: Math.sin(a) * d, z: -Math.cos(a) * d, h, r, rot: R(0, 6), v: i % 2}); }
+onKit(() => mtnSpots.forEach(m => { const o = KIT.getObjectByName(m.v ? 'Mountain_B' : 'Mountain_A').clone(true);
+  const ms = []; o.traverse(q => { if (q.isMesh) ms.push(q); }); ms.forEach(q => { q.material = toon(q.material.color.clone(), {fog: false}); outline(q, 0, 1.4); });
+  o.scale.set(m.r / .6, m.h, m.r / .6); o.position.set(m.x, -2, m.z); o.rotation.y = m.rot; scene.add(o); }));
 
 /* ---------------- trees (instanced, swaying) ---------------- */
 const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x - VC.x, z - VC.z) < 15 || Math.hypot(x, z) < 7 || riverDist(x, z) < 2.8 || pathDist(x, z) < 1.3 || nearBurrow(x, z) || Math.hypot(x - POND.x, z - POND.z) < 5 || Math.hypot(x - 13, z + 25) < 6 || Math.hypot(x - 23, z + 22) < 5;
@@ -262,47 +282,28 @@ const instanced = (geo, mat, spots, scaleFn, wind, line = 1, shadow = true) => {
   if (line) outline(im, wind, line);
   return im;
 };
-// lollipop trees
-const trunkGeo = new THREE.CylinderGeometry(.13, .19, 1.3, 8).translate(0, .65, 0);
-const crownGeo = mergeGeometries([new THREE.SphereGeometry(.95, 20, 14).translate(0, 2.05, 0), new THREE.SphereGeometry(.6, 16, 12).translate(.55, 1.65, .2), new THREE.SphereGeometry(.62, 16, 12).translate(-.5, 1.75, -.15)]);
+// round-crowned trees (Blender kit)
 const lolly = pickSpots(70, 9, 70);
-const tScale = i => R(1.3, 2.3);
-const saveSeed = seed;
-instanced(trunkGeo, toon(0x9a5f3e, {wind: .02}), lolly, tScale, .02, .9);
-seed = saveSeed;
-const crowns = instanced(crownGeo, toon(0xffffff, {wind: .02}), lolly, tScale, .02, 1);
 const leafCols = [0x4fa35b, 0x5fb65f, 0x44975a, 0x6cbf5c].map(c => new THREE.Color(c));
-lolly.forEach((_, i) => crowns.setColorAt(i, leafCols[i % 4]));
+onKit(() => { kitInstanced('Tree_A', lolly.filter((_, i) => i % 2), () => R(1.2, 2.1), .02, {LeafTint: leafCols}); kitInstanced('Tree_B', lolly.filter((_, i) => !(i % 2)), () => R(1.2, 2.1), .02, {LeafTint: leafCols}); });
 // pines
-const pineGeo = mergeGeometries([new THREE.ConeGeometry(.95, 1.5, 8).translate(0, 1.4, 0), new THREE.ConeGeometry(.75, 1.25, 8).translate(0, 2.15, 0), new THREE.ConeGeometry(.5, 1, 8).translate(0, 2.8, 0), new THREE.CylinderGeometry(.14, .17, .8, 6).translate(0, .4, 0)]);
 // pines: scattered, plus two thick little forests
 const forest = (cx, cz, r, n) => { const o = []; for (let k = 0; k < n * 4 && o.length < n; k++) { const a = R(0, 6.283), d = Math.sqrt(R(0, r * r)), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!blocked(x, z)) o.push([x, groundY(x, z), z]); } return o; };
 const pineSpots = [...pickSpots(70, 13, 90), ...forest(-30, -26, 13, 40), ...forest(34, -40, 12, 30), ...forest(-48, 6, 10, 20)];
-const pineTop = mergeGeometries([new THREE.ConeGeometry(.95, 1.5, 8).translate(0, 1.4, 0), new THREE.ConeGeometry(.75, 1.25, 8).translate(0, 2.15, 0), new THREE.ConeGeometry(.5, 1, 8).translate(0, 2.8, 0)]);
-const pineTrunk = new THREE.CylinderGeometry(.13, .18, .85, 7).translate(0, .42, 0);
-const [pines, pineLogs] = multiInstanced([[pineTop, toon(0xffffff, {wind: .015}), 1], [pineTrunk, toon(0x8a5434, {wind: .015}), .9]], pineSpots, () => R(1.3, 2.8), .015);
-pines.castShadow = pineLogs.castShadow = true;
 const pineCols = [0x2f8a5e, 0x27794f, 0x3a9a64, 0x2d8270].map(c => new THREE.Color(c));
-pineSpots.forEach((_, i) => pines.setColorAt(i, pineCols[i % 4]));
+onKit(() => { kitInstanced('Pine_A', pineSpots.filter((_, i) => i % 3), () => R(1.3, 2.7), .015, {PineTint: pineCols}); kitInstanced('Pine_B', pineSpots.filter((_, i) => !(i % 3)), () => R(1.3, 2.7), .015, {PineTint: pineCols}); });
 
 /* ---------------- grass + flowers (instanced, swaying) ---------------- */
-const blade = (rx, rz, h) => new THREE.ConeGeometry(.038, h, 4).translate(0, h / 2, 0).rotateZ(rx).rotateX(rz);
-const tuftGeo = mergeGeometries([blade(.3, .05, .3), blade(-.25, -.1, .26), blade(.05, .35, .28), blade(-.05, -.36, .22), blade(.12, -.2, .24)]);
 const grassSpots = [];
-const GN = narrowQ() ? 6500 : 13000;
+const GN = narrowQ() ? 5000 : 10000;
 { let g = 0; while (grassSpots.length < GN && g++ < GN * 12) {
   const near = grassSpots.length < GN * .72, a = R(0, 6.283), d = near ? Math.sqrt(R(4, 900)) : Math.sqrt(R(900, 3200)), x = Math.sin(a) * d, z = -Math.cos(a) * d;
   if (Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.7 || (z > 7.5 && Math.abs(x) < 8) || riverDist(x, z) < 1.75 || pathDist(x, z) < .8 || Math.hypot(x - DOOR.x, z - DOOR.z) < 2.2) continue; grassSpots.push([x, groundY(x, z), z]); } }
-const grass = instanced(tuftGeo, toon(0xffffff, {wind: 1.1}), grassSpots, () => R(.8, 1.5), 1.1, .4, false);
 const gCols = [0x3f9a50, 0x4aa857, 0x358a48, 0x57b45c].map(c => new THREE.Color(c));
-grassSpots.forEach((_, i) => grass.setColorAt(i, gCols[i % 4]));
-const stemGeo = new THREE.CylinderGeometry(.018, .022, .4, 5).translate(0, .2, 0);
-const petalGeo6 = mergeGeometries([0, 1, 2, 3, 4, 5].map(k => new THREE.SphereGeometry(1, 10, 6).scale(.085, .025, .04).translate(.085, 0, 0).rotateZ(.25).rotateY(k * Math.PI / 3).translate(0, .42, 0)));
-const centreGeo = new THREE.SphereGeometry(.05, 10, 8).scale(1, .65, 1).translate(0, .43, 0);
+onKit(() => kitInstanced('Grass', grassSpots, () => R(.85, 1.45), 1.1, {GrassTint: gCols}, 0, false));
 const flowerSpots = grassSpots.filter(() => rnd() < .05);
-const [, petals6] = multiInstanced([[stemGeo, toon(0x3f9a50, {wind: .9}), 0], [petalGeo6, toon(0xffffff, {wind: .9}), .5], [centreGeo, toon(0xffc93c, {wind: .9}), 0]], flowerSpots, () => R(.75, 1.15), .9);
 const fCols = [0xffffff, 0xff9fb0, 0xffffff, 0xc9a7ff, 0xffe08a, 0x9fd8ff].map(c => new THREE.Color(c));
-flowerSpots.forEach((_, i) => petals6.setColorAt(i, fCols[i % fCols.length]));
+onKit(() => kitInstanced('Flower', flowerSpots, () => R(.8, 1.15), .9, {PetalTint: fCols}, .8));
 // rocks
 /* ---------------- river: sandy banks, ink edge, flowing toon water ---------------- */
 const ribbon = (pts, width, lift, mat) => {
@@ -344,23 +345,19 @@ for (const [a, b] of EDGES) { if (a === 'BN') continue; const sp = EP[a + '>' + 
   ribbon(sp, 1.2, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sp, .95, .04, offsetMat(toon(0xd8b07a), -5)); }
 
 /* ---------------- bushes and toadstools ---------------- */
-const bushGeo = mergeGeometries([new THREE.SphereGeometry(.7, 16, 12).translate(0, .5, 0), new THREE.SphereGeometry(.55, 14, 10).translate(.6, .38, .1), new THREE.SphereGeometry(.5, 14, 10).translate(-.55, .35, -.1), new THREE.SphereGeometry(.42, 12, 10).translate(.1, .9, .2)]);
 const bushSpots = [...pickSpots(40, 8, 55), ...riverPts.filter((_, i) => i % 17 === 5).map(p => { const a = R(0, 6.28); return [p.x + Math.cos(a) * 3.4, 0, p.z + Math.sin(a) * 3.4]; }).filter(([x, , z]) => !blocked(x, z)).map(([x, , z]) => [x, groundY(x, z), z])];
-const bushes = instanced(bushGeo, toon(0xffffff, {wind: .02}), bushSpots, () => R(.8, 1.5), .02, 1);
 const bCols = [0x4fa35b, 0x5cb85e, 0x3f9255, 0x6cbf5c].map(c => new THREE.Color(c));
-bushSpots.forEach((_, i) => bushes.setColorAt(i, bCols[i % 4]));
+onKit(() => kitInstanced('Bush', bushSpots, () => R(.8, 1.4), .02, {BushTint: bCols}));
 const toadSpots = [];
 for (let k = 0; k < 400 && toadSpots.length < 34; k++) {
   const near = toadSpots.length < 14, a = R(0, 6.28), d = near ? R(1.5, 4.5) : R(9, 40), x = (near ? DOOR.x : 0) + Math.cos(a) * d, z = (near ? DOOR.z + 1.5 : 0) + Math.sin(a) * d;
   if (riverDist(x, z) < 2.2 || pathDist(x, z) < .9 || Math.hypot(x - DOOR.x, z - DOOR.z) < 1.6 || (z > 7.5 && Math.abs(x) < 8) || (nearBurrow(x, z) && burLZ(x, z) < BUR.cut + .2) || Math.hypot((x - POND.x) / 1.25, z - POND.z) < 4.2) continue;
   toadSpots.push([x, groundY(x, z), z]);
 }
-const capGeo = new THREE.SphereGeometry(.24, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .75, 1).translate(0, .3, 0);
-const dotGeo = mergeGeometries([0, 1, 2, 3, 4].map(k => new THREE.SphereGeometry(.045, 8, 6).translate(Math.cos(k * 1.3) * .14, .44 - (k % 2) * .03, Math.sin(k * 1.3) * .14)));
-multiInstanced([[new THREE.CylinderGeometry(.07, .09, .32, 10).translate(0, .16, 0), toon(0xfff3dc), .6], [capGeo, toon(0xe2475b), .7], [dotGeo, toon(0xffffff), 0]], toadSpots, () => R(.8, 1.5), 0);
+onKit(() => kitInstanced('Toadstool', toadSpots, () => R(.85, 1.5), 0, {}, .7));
 
 const rocks = pickSpots(16, 8, 50);
-instanced(new THREE.DodecahedronGeometry(.7, 0).scale(1.2, .7, 1), toon(0xa49fc0), rocks, () => R(.6, 1.6), 0, 1);
+onKit(() => { kitInstanced('Rock_A', rocks.filter((_, i) => i % 2), () => R(.6, 1.5), 0); kitInstanced('Rock_B', rocks.filter((_, i) => !(i % 2)), () => R(.6, 1.5), 0); });
 
 /* ---------------- pond with ripples and lily pads ---------------- */
 const pond = new THREE.Group(); pond.position.set(POND.x, groundY(POND.x, POND.z) + .03, POND.z); scene.add(pond);
@@ -401,25 +398,15 @@ for (let i = 0; i < 4; i++) { const lp = new THREE.Mesh(new THREE.CircleGeometry
 /* ---------------- clouds: two-tone puffs ---------------- */
 const clouds = [];
 const cloudMat = new THREE.MeshToonMaterial({gradientMap: grad, vertexColors: true, fog: false});
-const makeCloud = () => {
-  const parts = [], n = 5 + Math.floor(R(0, 3)), w = n * 2.6;
-  const puff = (x, y, z, r, sy = 1) => parts.push(new THREE.SphereGeometry(r, 26, 18).scale(1, sy, 1).translate(x, y, z));
-  for (let i = 0; i < n; i++) puff(i * 2.6 - w / 2 + R(-.4, .4), 0, R(-1, 1), R(2.2, 3.2), .72);                 // flat-ish base
-  for (let i = 0; i < n - 2; i++) puff((i + 1) * 2.6 - w / 2 + R(-.6, .6), R(1.6, 2.4), R(-.8, .8), R(2.4, 3.4));  // middle tier
-  for (let i = 0; i < Math.max(1, n - 4); i++) puff(R(-w / 5, w / 5), R(3.4, 4.2), R(-.5, .5), R(2, 2.8));           // top
-  for (let i = 0; i < 5; i++) puff(R(-w / 2, w / 2), R(.4, 2.2), (rnd() < .5 ? -1 : 1) * R(1.6, 2.4), R(1.1, 1.7));  // little bumps
-  let g = mergeGeometries(parts); const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+const cloudSpots = [];
+for (let i = 0; i < 16; i++) { const a = R(-1.5, 1.5) + (i % 5 === 0 ? Math.PI : 0), d = R(140, 260); cloudSpots.push({x: Math.sin(a) * d, y: R(50, 90), z: -Math.cos(a) * d, s: R(1.2, 2.0), v: R(.6, 1.6), k: i % 3}); }
+onKit(() => {
   const lav = new THREE.Color(0xb9b5e8), mid = new THREE.Color(0xd9d4f6), cream = new THREE.Color(0xfff1c9), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i);
-    c.copy(cream).lerp(mid, THREE.MathUtils.smoothstep(y, -1.4, .2)).lerp(lav, THREE.MathUtils.smoothstep(y, 1.2, 4.5)); col.set([c.r, c.g, c.b], i * 3); }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(g, cloudMat); outline(m, 0, 2.2); return m;
-};
-for (let i = 0; i < 16; i++) {
-  const c = makeCloud(), a = R(-1.5, 1.5) + (i % 5 === 0 ? Math.PI : 0), d = R(140, 260);
-  c.position.set(Math.sin(a) * d, R(50, 90), -Math.cos(a) * d); c.scale.setScalar(R(1.2, 2.0));
-  c.userData.v = R(.6, 1.6); scene.add(c); clouds.push(c);
-}
+  const geos = ['Cloud_A', 'Cloud_B', 'Cloud_C'].map(n => { const g = (kitParts(n).find(p => p.name === 'Cloud') || kitParts(n)[0]).geo, pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); c.copy(cream).lerp(mid, THREE.MathUtils.smoothstep(y, -1.4, .2)).lerp(lav, THREE.MathUtils.smoothstep(y, 1.2, 4.5)); col.set([c.r, c.g, c.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; });
+  for (const cs of cloudSpots) { const m = new THREE.Mesh(geos[cs.k], cloudMat); outline(m, 0, 2.2); m.position.set(cs.x, cs.y, cs.z); m.scale.setScalar(cs.s); m.userData.v = cs.v; scene.add(m); clouds.push(m); }
+});
 
 /* ---------------- petals in the wind ---------------- */
 const PN = reduce ? 0 : 140;
@@ -505,6 +492,7 @@ const loadModel = (url, onLoad) => {
   }).catch(fail);
 };
 
+loadModel('scenery.json', gltf => { KIT = gltf.scene; KIT.updateMatrixWorld(true); kitWait.splice(0).forEach(f => { try { f(KIT); } catch (e) { console.error(e); } }); });
 loadModel('sword.json', gltf => {
   const model = gltf.scene; model.scale.setScalar(S); model.position.y = -MID * S;
   const meshes = []; model.traverse(o => { if (o.isMesh) meshes.push(o); });
@@ -1066,12 +1054,12 @@ const setupProductStage = () => {
   pScene = new THREE.Scene(); pCam = new THREE.PerspectiveCamera(30, 1, .1, 50);
   pScene.add(new THREE.HemisphereLight(0xfff0e0, 0x8a6a8a, 1.6)); const k = new THREE.DirectionalLight(0xfff0d0, 2.4); k.position.set(3, 5, 6); pScene.add(k);
   const rim = new THREE.DirectionalLight(0xff9fd2, 1.2); rim.position.set(-4, 3, -3); pScene.add(rim);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, .14, 48), toon(0xf2c45a)); disc.position.y = -.07; pScene.add(disc); outline(disc, 0, 1.2);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, .02, 48), toon(0x3fbf7f)); top.position.y = .01; pScene.add(top);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.06, .14, 56), toon(0xf2c45a)); disc.position.y = -.07; pScene.add(disc); outline(disc, 0, 1.2);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, .02, 56), toon(0x3fbf7f)); top.position.y = .01; pScene.add(top);
 };
 const sizeStage = () => { if (!pviewR) return; const w = innerWidth, h = innerHeight; pviewR.setSize(w, h, false); pCam.aspect = w / h;
-  const narrow = w < 760, a = w / h, d = narrow ? 8.6 : 8, lx = narrow ? .4 : .4 + .3 * Math.tan(Math.PI / 12) * d * a * 1.05;
-  pCam.position.set(lx, narrow ? 1.7 : 1.5, d); pCam.lookAt(lx, narrow ? .7 : 1.05, 0);
+  const narrow = w < 760, a = w / h, d = narrow ? 10.5 : 9.2, lx = narrow ? -.1 : -.1 + .3 * Math.tan(Math.PI / 12) * d * a * 1.05;
+  pCam.position.set(lx, narrow ? 2.2 : 2.0, d); pCam.lookAt(lx, narrow ? 1.1 : 1.35, 0);
   if (narrow) pCam.setViewOffset(w, h, 0, h * .22, w, h); else pCam.clearViewOffset(); pCam.updateProjectionMatrix(); };
 addEventListener('resize', sizeStage);
 const showProduct = () => {
@@ -1086,13 +1074,16 @@ const showProduct = () => {
   if (pGnome) pScene.remove(pGnome); if (pItem) pScene.remove(pItem);
   if (gnomeSrc) { pGnome = gnomeSrc.scene.clone(true); const base = randomOutfit(0xe2475b); base.beard = 0xfbf7ee; base.top = 'Tee'; base.topCol = COLS.cream; base.art = null;
     if (cat.top) { base.top = cat.top; base.topCol = COLS[pState.col]; base.art = p.art; } else if (p.cat === 'pants') base.pantsCol = COLS[pState.col]; else base.socksCol = COLS[pState.col];
-    dress(pGnome, base); pGnome.scale.setScalar(1.9); pGnome.position.set(-.35, 0, .1); pGnome.userData.mx = new THREE.AnimationMixer(pGnome);
+    dress(pGnome, base); pGnome.scale.setScalar(1.25); pGnome.position.set(-1.15, 0, .55); pGnome.userData.mx = new THREE.AnimationMixer(pGnome);
     gnomeSrc.animations.forEach(c => { const a = pGnome.userData.mx.clipAction(c); a.play(); a.timeScale = .55; }); pScene.add(pGnome); }
-  if (clothesSrc) { const src = clothesSrc.scene.getObjectByName(cat.item); if (src) { pItem = src.clone(true); toonify(pItem, {shadows: false, line: 1.1});
-    pItem.traverse(m => { if (!m.isMesh) return; const n = m.material.name;
+  if (clothesSrc) { const src = clothesSrc.scene.getObjectByName(cat.item); if (src) {
+    const SS = 1.3, grp = new THREE.Group(), stand = clothesSrc.scene.getObjectByName('Stand').clone(true); toonify(stand, {shadows: false, line: 1});
+    const item = src.clone(true); toonify(item, {shadows: false, line: 1.1});
+    item.traverse(m => { if (!m.isMesh) return; const n = m.material.name;
       if (/^Garment/.test(n)) { m.material = m.material.clone(); m.material.color.set(/Trim$/.test(n) ? shade(COLS[pState.col], .8) : COLS[pState.col]); }
       if (n === 'Print') { if (p.art) { m.material = m.material.clone(); m.material.map = printTex(p.art, COLS[pState.col]); m.material.transparent = true; m.material.alphaTest = .4; m.material.needsUpdate = true; } else m.visible = false; } });
-    const s = p.cat === 'socks' ? 1.5 : p.cat === 'pants' ? .95 : 1.05; pItem.scale.setScalar(s); pItem.position.set(1.15, p.cat === 'socks' ? 1.55 : p.cat === 'pants' ? 2.1 : 2.0, 0); pScene.add(pItem); } }
+    if (p.cat === 'socks') { item.scale.setScalar(1.25); item.position.set(0, -.02, 0); } else if (p.cat === 'pants') { item.scale.setScalar(1.1); item.position.set(0, .02, 0); } else item.scale.setScalar(1.02);
+    grp.add(stand, item); grp.userData.item = item; grp.scale.setScalar(SS); grp.position.set(.55, 1.75 * SS, -.1); pItem = grp; pScene.add(grp); } }
 };
 const openCategory = key => {
   if (mode === 'valley') { pendingCat = key; enterDen(); return; }
@@ -1111,8 +1102,8 @@ $('#padd').addEventListener('click', () => { const p = pState.list[pState.i]; ad
   if (pGnome) { pGnome.userData.hop = 1; } });
 const renderProduct = dt => {
   if (!pviewR) return; const tt = t;
-  if (pGnome) { pGnome.userData.mx.update(dt); pGnome.userData.hop = Math.max(0, (pGnome.userData.hop || 0) - dt * 2); pGnome.position.y = Math.sin((pGnome.userData.hop || 0) * Math.PI) * .4; pGnome.rotation.y = .35 + Math.sin(tt * .5) * .25; }
-  if (pItem) { pItem.rotation.y = -.25 + Math.sin(tt * .7) * .45; pItem.position.y += (Math.sin(tt * 1.4) * .0015); }
+  if (pGnome) { pGnome.userData.mx.update(dt); pGnome.userData.hop = Math.max(0, (pGnome.userData.hop || 0) - dt * 2); pGnome.position.y = Math.sin((pGnome.userData.hop || 0) * Math.PI) * .4; pGnome.rotation.y = .75 + Math.sin(tt * .5) * .15; }
+  if (pItem) { pItem.rotation.y = -.2 + Math.sin(tt * .45) * .32; const it = pItem.userData.item; if (it) it.rotation.z = Math.sin(tt * 1.3) * .025; }
   pviewR.render(pScene, pCam);
 };
 

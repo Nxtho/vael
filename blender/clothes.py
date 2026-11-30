@@ -24,6 +24,24 @@ for sx in (-1, 1):
     k = empty('SockOne'); k.parent = s; k.location = (sx * .2 - .08, sx * .03, sx * -.05); k.rotation_euler = (0, 0, R(sx * 6))
     sock(k, G['Socks'], trim)
 
+
+# display stand: base, post, cross bar and a hanger; bar top at z = 0 (items hang from the origin), floor at z = -1.75
+import bmesh
+wood = mat('StandWood', '#b0703f'); dark = mat('StandDark', '#6e4430'); metal = mat('StandMetal', '#c9ccd6')
+st = empty('Stand')
+def prim(op, m, loc, scale=(1, 1, 1), rot=(0, 0, 0), **kw):
+    op(location=(0, 0, 0), **kw); o = bpy.context.active_object; o.scale = scale; o.rotation_euler = rot
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True); o.location = loc; o.parent = st; o.data.materials.append(m)
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+prim(bpy.ops.mesh.primitive_cylinder_add, dark, (0, .25, -1.72), vertices=32, radius=.42, depth=.08)
+prim(bpy.ops.mesh.primitive_cylinder_add, wood, (0, .25, -1.66), vertices=32, radius=.34, depth=.06)
+prim(bpy.ops.mesh.primitive_cylinder_add, wood, (0, .25, -.8), vertices=16, radius=.035, depth=1.8)
+prim(bpy.ops.mesh.primitive_cylinder_add, wood, (0, .25, .12), (1, 1, 1), (0, R(90), 0), vertices=16, radius=.03, depth=1.2)
+for sx in (-1, 1): prim(bpy.ops.mesh.primitive_uv_sphere_add, dark, (sx * .62, .25, .12), (.05, .05, .05), segments=12, ring_count=8, radius=1)
+prim(bpy.ops.mesh.primitive_torus_add, metal, (0, .12, .14), (1, 1, 1), (R(90), 0, 0), major_radius=.05, minor_radius=.009)
+prim(bpy.ops.mesh.primitive_cylinder_add, metal, (0, .06, .06), (1, 1, 1), (0, 0, 0), vertices=8, radius=.008, depth=.1)
+
 if '--render' in sys.argv:
     for i, o in enumerate((t, h, p, s)): o.location = (i * 1.7 - 2.5, 0, 0)
     cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam
