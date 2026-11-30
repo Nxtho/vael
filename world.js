@@ -638,6 +638,14 @@ loadModel('flag.json', gltf => {
   toonify(f, {line: .8}); scene.add(f); playAll(f, gltf.animations, 1.3);
 });
 
+// Brody the moose (with Paul the eagle on his antlers) ambles round the front yard
+const moose = {o: null, meshes: [], a: 0, hop: 0};
+loadModel('moose.json', gltf => {
+  const m = gltf.scene; m.scale.setScalar(.62); toonify(m, {line: .9}); scene.add(m);
+  playAll(m, gltf.animations, .9); m.traverse(o => { if (o.isMesh) moose.meshes.push(o); }); moose.o = m;
+});
+const MOOSE_SAYS = ["G'day, I'm Brody. This is my place.", 'Make yourself at home.', 'That bird on my head? That\'s Paul.', 'Paul: SKRAAA!', 'Mind the chillies.', 'Fancy a cuppa?'];
+
 /* ---------------- poke the gem ---------------- */
 let pokes = 0, pokeT = 0;
 const poke = () => { pokes++; pokeT = 1; sfx.chime(74 + (pokes % 5) * 2); if (pokes % 2) cheer(); $('#pokes').textContent = 'Pokes so far: ' + pokes + (pokes >= 10 ? '. Pip is delighted.' : pokes >= 5 ? '. Pip is warming up to you.' : '');
@@ -653,6 +661,7 @@ addEventListener('click', e => {
   if (e.target.closest('a,button,input,.card,nav,#denui')) return;
   if (mode === 'den') { if (denHover) openCard(denHover); else if (denOpen) closeCard(); return; }
   if (mode !== 'valley') return;
+  if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
   const g = gnomeAt();
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
@@ -958,6 +967,7 @@ const frame = time => {
   const dist = cur.p.distanceTo(cur.t), sway = reduce ? 0 : 1;
   camera.position.copy(cur.p).add(tmp.set(Math.sin(t * .31) * .05 * dist * sway + pmx * .06 * dist, Math.sin(t * .23) * .03 * dist * sway + pmy * .04 * dist, 0));
   camera.lookAt(cur.t);
+  if (SNAP && window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); }
   sky.position.copy(camera.position); skyGroup.position.copy(camera.position);
 
   // sword: drop-in intro, spin, bob
@@ -1051,6 +1061,9 @@ const frame = time => {
     const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = "Enter Brody's Den"; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
+  if (moose.o) { moose.a += dt * .09; const ex = YARD.x + Math.cos(moose.a) * 3.2, ez = YARD.z + 1.2 + Math.sin(moose.a) * 1.6;
+    moose.hop = Math.max(0, moose.hop - dt * 2.5); moose.o.position.set(ex, groundY(ex, ez) + Math.sin(moose.hop * Math.PI) * .35, ez);
+    moose.o.rotation.y = Math.atan2(-Math.sin(moose.a) * 3.2, Math.cos(moose.a) * 1.6); }
   for (const d of ducks) {
     if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
     else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
@@ -1106,4 +1119,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, ducks, birds};
+if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose};
