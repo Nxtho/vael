@@ -1,7 +1,7 @@
 // Vael soundscape: everything is synthesised live with Web Audio, no sound files.
 // Starts silent; the browser only allows audio after a click, so it's switched on from the Sound button.
 
-let ctx = null, master, musicBus, sfxBus, ambBus, reverb, on = false;
+let ctx = null, master, musicBus, sfxBus, ambBus, reverb, denFilter, on = false, inDen = false;
 const state = {night: 0, wind: 1, spin: 0, bee: 0, section: 0};
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -25,7 +25,9 @@ function init() {
   master.connect(comp).connect(ctx.destination);
   reverb = ctx.createConvolver(); reverb.buffer = impulse();
   const revGain = ctx.createGain(); revGain.gain.value = .32; reverb.connect(revGain).connect(master);
-  musicBus = ctx.createGain(); musicBus.gain.value = .38; musicBus.connect(master); musicBus.connect(reverb);
+  musicBus = ctx.createGain(); musicBus.gain.value = .38;
+  denFilter = ctx.createBiquadFilter(); denFilter.type = 'lowpass'; denFilter.frequency.value = 20000;
+  musicBus.connect(denFilter); denFilter.connect(master); denFilter.connect(reverb);
   sfxBus = ctx.createGain(); sfxBus.gain.value = .8; sfxBus.connect(master); sfxBus.connect(reverb);
   ambBus = ctx.createGain(); ambBus.gain.value = .7; ambBus.connect(master);
   buildAmbience(); startMusic(); scheduleCritters();
@@ -228,6 +230,19 @@ function quack() {
   }
 }
 
+// inside the den: music sounds like it's coming through the wall, the fire crackles
+function crackle() {
+  if (!on || !inDen) return; const t = ctx.currentTime, n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  n.buffer = noiseBuffer(.2); f.type = 'highpass'; f.frequency.value = rand(1500, 4000);
+  n.connect(f).connect(g).connect(sfxBus); g.gain.setValueAtTime(rand(.04, .12), t); g.gain.exponentialRampToValueAtTime(.0001, t + rand(.03, .09)); n.start(t); n.stop(t + .12);
+}
+setInterval(() => { if (on && inDen) for (let i = 0; i < 3; i++) if (Math.random() < .5) setTimeout(crackle, Math.random() * 300); }, 320);
+function setDen(v) {
+  inDen = v; if (!ctx) return; const t = ctx.currentTime;
+  denFilter.frequency.setTargetAtTime(v ? 700 : 20000, t, .4);
+  ambBus.gain.setTargetAtTime(v ? .15 : .7, t, .4);
+}
+
 /* ---------------- per-frame mix ---------------- */
 function update(s) {
   Object.assign(state, s); if (!on || !ctx) return;
@@ -247,4 +262,4 @@ function setOn(v) {
   master.gain.setTargetAtTime(v ? .225 : 0, ctx.currentTime, .25);
   if (!v) setTimeout(() => { if (!on) ctx.suspend(); }, 900);
 }
-export const sfx = {setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack};
+export const sfx = {setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};

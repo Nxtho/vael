@@ -7,6 +7,8 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {HorizontalTiltShiftShader} from 'three/addons/shaders/HorizontalTiltShiftShader.js';
+import {VerticalTiltShiftShader} from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import {sfx} from './audio.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -116,13 +118,13 @@ const outline = (mesh, wind = 0, width = 1) => {
   const h = new THREE.Mesh(hullGeo(mesh.geometry), ink(wind, width)); mesh.add(h); return h;
 };
 // convert a loaded glTF's materials to toon and give every mesh an ink hull
-const toonify = (obj, {shadows = true, line = 1} = {}) => {
+const toonify = (obj, {shadows = true, line = 1, skip = /^Tiny/} = {}) => {
   const meshes = []; obj.traverse(o => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
     const conv = m => toon(m.color.clone(), {name: m.name});
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     o.castShadow = shadows; o.receiveShadow = true;
-    if (!o.morphTargetInfluences && !/^Tiny/.test(o.name)) outline(o, 0, line);
+    if (!o.morphTargetInfluences && !skip.test(o.name)) outline(o, 0, line);
   }
   return meshes;
 };
@@ -183,8 +185,24 @@ const burLocal = (lx, ly, lz) => new THREE.Vector3(BUR.x + lx * BUR.c + lz * BUR
 const burLZ = (x, z) => (x - BUR.x) * BUR.s + (z - BUR.z) * BUR.c;
 const DOOR = burLocal(0, 0, BUR.cut + .75 * BUR.k);
 const BRIDGE_U = .14, BRIDGE = riverOut.getPointAt(BRIDGE_U);
-const pathCurve = curveOf([[DOOR.x, DOOR.z], [burLocal(0, 0, BUR.cut + 2.6).x, burLocal(0, 0, BUR.cut + 2.6).z], [BRIDGE.x + 1.6, BRIDGE.z - 1.7], [BRIDGE.x, BRIDGE.z], [BRIDGE.x - 1.5, BRIDGE.z + 1.6], [2.2, -3.6], [1.2, -2.6]]);
-const pathPts = pathCurve.getSpacedPoints(120);
+const BTAN = riverOut.getTangentAt(BRIDGE_U), BNRM = new THREE.Vector3(-BTAN.z, 0, BTAN.x);
+const BA = BRIDGE.clone().addScaledVector(BNRM, 2.9), BB = BRIDGE.clone().addScaledVector(BNRM, -2.9);
+const [BNORTH, BSOUTH] = BA.distanceTo(DOOR) < BB.distanceTo(DOOR) ? [BA, BB] : [BB, BA];
+const YARD = burLocal(0, 0, BUR.cut + 2.4), FLAGP = burLocal(4.2, 0, BUR.cut + 2.9);
+const VC = new THREE.Vector3(-17, 0, -50);                       // the village, off in the distance
+const NODES = {D: [YARD.x, YARD.z], FLG: [FLAGP.x, FLAGP.z], M: [14.6, -21.5], PN: [-2.2, -13.6], BN: [BNORTH.x, BNORTH.z], BS: [BSOUTH.x, BSOUTH.z],
+  H: [1.4, -2.8], P: [-2.6, -4.1], W: [-8.8, -3.4], FL: [-6.2, 3.3], F: [1.2, 4.5], FR: [6.6, 1.7]};
+const EDGES = [['D', 'FLG'], ['D', 'M', [[13.8, -11.8], [15.2, -17.5]]], ['D', 'PN'], ['D', 'BN'], ['BN', 'BS'], ['BS', 'H'], ['H', 'P'], ['P', 'W'], ['W', 'FL'], ['FL', 'F'], ['F', 'H'], ['F', 'FR'], ['FR', 'H']];
+const EP = {}, ADJ = {}; let netPts = [];
+for (const [a, b, via = []] of EDGES) {
+  const A = NODES[a], B = NODES[b], mid = [(A[0] + B[0]) / 2 + R(-.9, .9), (A[1] + B[1]) / 2 + R(-.9, .9)];
+  const pts = (a === 'BN' ? [A, B] : [A, ...(via.length ? via : [mid]), B]);
+  const c = curveOf(pts), sp = c.getSpacedPoints(Math.max(8, Math.round(c.getLength() * 1.6)));
+  EP[a + '>' + b] = sp; EP[b + '>' + a] = [...sp].reverse();
+  (ADJ[a] = ADJ[a] || []).push(b); (ADJ[b] = ADJ[b] || []).push(a);
+  if (a !== 'BN') netPts = netPts.concat(sp);
+}
+const pathPts = netPts;
 const pathDist = (x, z) => distTo(pathPts, x, z);
 const nearBurrow = (x, z) => Math.hypot(x - BUR.x, z - BUR.z) < 7.8;
 addHill(0, 0, 7.6, 1.1, 7.6, 0x6dba62);
@@ -201,7 +219,7 @@ const PATH_CLEAR = (x, z) => z > 0 && Math.abs(x) < 16;         // keep the came
 for (let i = 0; i < 26; i++) {
   const a = R(0, 6.283), d = R(19, 52), x = Math.sin(a) * d, z = -Math.cos(a) * d;
   if (PATH_CLEAR(x, z) || (z > 0 && d < 30)) continue;
-  const rx0 = R(9, 17); if (riverDist(x, z) < rx0 + 3) continue;
+  const rx0 = R(9, 17); if (riverDist(x, z) < rx0 + 3 || Math.hypot(x - VC.x, z - VC.z) < rx0 + 13) continue;
   addHill(x, z, R(9, 17), R(2.2, 6.5), R(8, 14), HILLC[i % 4]);
 }
 for (let i = 0; i < 22; i++) {
@@ -221,7 +239,7 @@ for (let i = 0; i < 13; i++) {
 }
 
 /* ---------------- trees (instanced, swaying) ---------------- */
-const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x, z) < 7 || riverDist(x, z) < 2.8 || pathDist(x, z) < 1.3 || nearBurrow(x, z) || Math.hypot(x - POND.x, z - POND.z) < 5 || Math.hypot(x - 13, z + 25) < 6 || Math.hypot(x - 23, z + 22) < 5;
+const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x - VC.x, z - VC.z) < 15 || Math.hypot(x, z) < 7 || riverDist(x, z) < 2.8 || pathDist(x, z) < 1.3 || nearBurrow(x, z) || Math.hypot(x - POND.x, z - POND.z) < 5 || Math.hypot(x - 13, z + 25) < 6 || Math.hypot(x - 23, z + 22) < 5;
 const pickSpots = (n, rMin, rMax, extra = () => false) => {
   const out = []; let guard = 0;
   while (out.length < n && guard++ < n * 40) {
@@ -322,9 +340,8 @@ for (const pts of riverParts) {
   ribbon(pts, 2.45, .05, riverMat);
 }
 // dirt path from the burrow to the sword hill
-{ const pa = pathPts.filter(p => p.distanceTo(BRIDGE) > 2.3), cut = pathPts.findIndex(p => p.distanceTo(BRIDGE) <= 2.3);
-  const segs = [pathPts.slice(0, cut).filter(p => p.distanceTo(BRIDGE) > 2.3), pathPts.slice(cut).filter(p => p.distanceTo(BRIDGE) > 2.3)];
-  for (const sg of segs) if (sg.length > 2) { ribbon(sg, 1.25, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sg, 1.0, .04, offsetMat(toon(0xd8b07a), -5)); } }
+for (const [a, b] of EDGES) { if (a === 'BN') continue; const sp = EP[a + '>' + b];
+  ribbon(sp, 1.2, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sp, .95, .04, offsetMat(toon(0xd8b07a), -5)); }
 
 /* ---------------- bushes and toadstools ---------------- */
 const bushGeo = mergeGeometries([new THREE.SphereGeometry(.7, 16, 12).translate(0, .5, 0), new THREE.SphereGeometry(.55, 14, 10).translate(.6, .38, .1), new THREE.SphereGeometry(.5, 14, 10).translate(-.55, .35, -.1), new THREE.SphereGeometry(.42, 12, 10).translate(.1, .9, .2)]);
@@ -524,7 +541,7 @@ flock('finch.json', [{c: [-4, 6.5, -8], r: 9, w: -.32, n: 5, gap: .7}, {c: [12, 
 flock('gull.json', [{c: [-20, 24, -30], r: 42, w: .07, n: 3, gap: 2.2}, {c: [30, 28, -10], r: 36, w: -.06, n: 2, gap: 2.2}], [.72, .85], [.6, .8], .7);
 let burrowGlass = [];
 loadModel('burrow.json', gltf => {
-  const b = gltf.scene; b.position.copy(burLocal(0, 0, BUR.cut - .05)); b.rotation.y = BUR.yaw; b.scale.setScalar(BUR.k); toonify(b); scene.add(b);
+  const b = gltf.scene; b.position.copy(burLocal(0, 0, BUR.cut - .05)); b.rotation.y = BUR.yaw; b.scale.setScalar(BUR.k); burrowMeshes = toonify(b); scene.add(b);
   b.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; burrowGlass.push(o.material); } });
 });
 loadModel('bridge.json', gltf => {
@@ -544,9 +561,27 @@ loadModel('duck.json', gltf => {
 // chimney smoke
 const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = '#f4f0fb'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(43,29,58,.55)'; g.stroke(); return new THREE.CanvasTexture(c); })();
 const CHIM = burLocal(1.1 * BUR.k, 4.0 * BUR.k, BUR.cut - 1.55 * BUR.k), smoke = [];
-for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false})); s.userData.t = i / 9; scene.add(s); smoke.push(s); }
+const addSmoke = srcs => srcs.forEach((src, k) => { for (let i = 0; i < 8; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false})); s.userData = {t: i / 8, src, big: k === 0 && src === CHIM ? 1 : 1.6}; scene.add(s); smoke.push(s); } });
+addSmoke([CHIM]);
 const lantern = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false}));
 lantern.position.copy(burLocal(-1.25 * BUR.k, 1.22 * BUR.k, BUR.cut + .75 * BUR.k)); lantern.scale.setScalar(1.6); scene.add(lantern);
+const villageGlass = []; const smokeSources = [];
+loadModel('village.json', gltf => {
+  toonify(gltf.scene, {line: 1.1});
+  const T = {}; gltf.scene.traverse(o => { if (/^(House_[A-D]|Well)$/.test(o.name)) T[o.name] = o; if (o.isMesh && /Glass/.test(o.material.name) && !villageGlass.includes(o.material)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; villageGlass.push(o.material); } });
+  const kinds = ['House_A', 'House_B', 'House_A', 'House_C', 'House_D', 'House_A', 'House_B', 'House_C', 'House_A', 'House_B', 'House_D', 'House_A', 'House_B', 'House_C'];
+  kinds.forEach((k, i) => {
+    const ring = i < 6 ? 6.5 : 12.5, a = (i < 6 ? i / 6 : (i - 6) / 8) * Math.PI * 2 + (i < 6 ? .3 : 0) + R(-.15, .15);
+    const x = VC.x + Math.cos(a) * ring, z = VC.z + Math.sin(a) * ring, h = T[k].clone(true);
+    h.position.set(T[k].position.x - T[k].position.x + x, groundY(x, z), z); h.rotation.set(0, Math.atan2(VC.x - x, VC.z - z), 0); h.scale.setScalar(R(1.15, 1.45));
+    scene.add(h);
+    if (k === 'House_A' && smokeSources.length < 4) { h.updateMatrixWorld(true); const c = h.getObjectByName('Chimney'); if (c) smokeSources.push(c.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .8, 0))); }
+  });
+  const w = T.Well.clone(true); w.position.set(VC.x, 0, VC.z); w.scale.setScalar(1.3); scene.add(w);
+  const ringPts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; ringPts.push(new THREE.Vector3(VC.x + Math.cos(a) * 9.5, 0, VC.z + Math.sin(a) * 9.5)); }
+  ribbon(ringPts, 1.5, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(ringPts, 1.2, .04, offsetMat(toon(0xd9cfe6), -5));
+  addSmoke(smokeSources);
+});
 loadModel('windmill.json', gltf => {
   const w = gltf.scene, x = 13, z = -25; w.position.set(x, groundY(x, z) - .2, z); w.rotation.y = .35; w.scale.setScalar(1.45);
   toonify(w); scene.add(w); playAll(w, gltf.animations, .8);
@@ -556,6 +591,15 @@ const GNOME_COLS = [[0x4f86f7, 0xe2475b], [0x3fbf7f, 0xe2475b], [0xf2a33a, 0x4f8
 const inPond = (x, z) => Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.9;
 const wet = (x, z) => inPond(x, z) || (riverDist(x, z) < 1.5 && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > 1.6);
 const wander = () => { for (let k = 0; k < 40; k++) { const x = R(-13, 14), z = -R(.6, 14); if (!wet(x, z) && !nearBurrow(x, z) && riverDist(x, z) > 2 && Math.hypot(x, z) > 1.5) return [x, z]; } return [2, -5]; };
+const bfs = (from, to) => { const prev = {[from]: null}, q = [from]; while (q.length) { const n = q.shift(); if (n === to) break; for (const m of ADJ[n]) if (!(m in prev)) { prev[m] = n; q.push(m); } }
+  const p = []; for (let n = to; n != null; n = prev[n]) p.unshift(n); return p; };
+const legs = nodes => { let pts = []; for (let i = 0; i < nodes.length - 1; i++) pts = pts.concat(EP[nodes[i] + '>' + nodes[i + 1]].slice(i ? 1 : 0)); return pts; };
+const nextLeg = g => {
+  const opts = ADJ[g.at].filter(n => n !== g.prev), to = (opts.length ? opts : ADJ[g.at])[Math.floor(Math.random() * (opts.length || ADJ[g.at].length))];
+  g.route = EP[g.at + '>' + to].slice(1); g.ri = 0; g.prev = g.at; g.at = to;
+  if (Math.random() < .2) { const a = R(0, 6.28), n = NODES[to], dx = n[0] + Math.cos(a) * R(1.5, 3), dz = n[1] + Math.sin(a) * R(1.5, 3);   // pop off the path to look at something
+    if (!wet(dx, dz) && !nearBurrow(dx, dz)) g.route.push(new THREE.Vector3(dx, 0, dz), new THREE.Vector3(n[0], 0, n[1])); }
+};
 const bees = [], flies = [];
 const nearFlowers = flowerSpots.filter(([x, , z]) => Math.hypot(x, z) < 14 && z < 1);
 const pickFlower = () => nearFlowers.length ? nearFlowers[Math.floor(Math.random() * nearFlowers.length)] : [R(-6, 6), 0, R(-6, 2)];
@@ -584,8 +628,8 @@ loadModel('gnome.json', gltf => {
     g.traverse(o => { if (o.isMesh && /Tunic|Hat/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(/Tunic/.test(o.material.name) ? tunic : hat); } });
     g.scale.setScalar(R(.62, .8)); scene.add(g); g.visible = false;
     const mx = playAll(g, gltf.animations, 1.5, R(0, 1)), meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); });
-    const gn = {o: g, mx, meshes, x: DOOR.x, z: DOOR.z, tx: 0, tz: 0, yaw: 0, speed: R(1.3, 2.1), hop: 0, look: 0, spinT: 0,
-      chase: i % 3 === 2 ? i - 1 : -1, state: 'inside', timer: 2.4 + i * .9, home: R(25, 60)};
+    const gn = {o: g, mx, meshes, x: DOOR.x, z: DOOR.z, yaw: 0, speed: R(1.2, 2.0), hop: 0, look: 0, spinT: 0, idle: 0, off: R(-.3, .3),
+      state: 'inside', timer: 2.4 + i * .9, home: R(30, 70), route: [], ri: 0, at: 'D', prev: null};
     gnomes.push(gn);
   });
 });
@@ -603,13 +647,16 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(-9, -9);
 let hoverGem = false, mx = 0, my = 0;
 addEventListener('pointermove', e => { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mx = ptr.x; my = ptr.y; });
 const SAYS = ['Oi!', 'Hehe!', 'Not the hat!', 'Wheee!', 'Hullo!', 'Busy, busy!', 'Mind the beard!', 'Hup!', 'Tee hee', 'Who goes there?', 'I was here first', 'Ooh, sparkly'];
-const bubble = $('#gbub'); let bubbleG = null, bubbleT = 0, hoverGnome = null;
+const bubble = $('#gbub'); let bubbleG = null, bubbleT = 0, hoverGnome = null, hoverBurrow = false;
 const gnomeAt = () => { ray.setFromCamera(ptr, camera); let best = null, bd = 1e9; for (const g of gnomes) { if (!g.o.visible) continue; const h = ray.intersectObjects(g.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = g; } } return best; };
 addEventListener('click', e => {
-  if (e.target.closest('a,button,input,.card,nav')) return;
+  if (e.target.closest('a,button,input,.card,nav,#denui')) return;
+  if (mode === 'den') { if (denHover) openCard(denHover); else if (denOpen) closeCard(); return; }
+  if (mode !== 'valley') return;
   const g = gnomeAt();
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
+  if (hoverBurrow) { enterDen(); return; }
   if (hoverGem) poke();
 });
 
@@ -701,8 +748,10 @@ const paint = f => {
 /* ---------------- post: bloom on the glows, then a filmic finish ---------------- */
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, {type: THREE.HalfFloatType, samples: 4}));
 composer.setPixelRatio(DPR);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera); composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .3, .5, .97); composer.addPass(bloom);
+const tiltH = new ShaderPass(HorizontalTiltShiftShader), tiltV = new ShaderPass(VerticalTiltShiftShader);   // miniature-style depth of field
+composer.addPass(tiltH); composer.addPass(tiltV);
 composer.addPass(new OutputPass());
 const finishPass = new ShaderPass({
   uniforms: {tDiffuse: {value: null}, uTime: {value: 0}, uNight: {value: 0}, uAspect: {value: 1}},
@@ -769,11 +818,128 @@ if (matchMedia('(pointer: fine)').matches && !reduce) {
     document.body.appendChild(d); setTimeout(() => d.remove(), 800); });
 }
 
+/* ---------------- Brody's Den: the inside of the burrow ---------------- */
+const denScene = new THREE.Scene(); denScene.background = new THREE.Color(0x3a2418);
+const denCam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .05, 60);
+const DEN_EYE = new THREE.Vector3(0, 1.55, -2.9), DEN_LOOK = new THREE.Vector3(0, 1.2, 2);
+denCam.position.copy(DEN_EYE); denCam.lookAt(DEN_LOOK);
+denScene.add(new THREE.HemisphereLight(0xffe6c8, 0x7a4a2e, 1.35));
+const denKey = new THREE.PointLight(0xffd29a, 9, 9, 1.4); denKey.position.set(0, 2.75, .5); denScene.add(denKey);
+const fireL = new THREE.PointLight(0xff8a3c, 8, 6.5, 1.5); denScene.add(fireL);
+const backL = new THREE.PointLight(0xffc27a, 7, 5, 1.4); denScene.add(backL);
+const denHot = [], denMeshes = [], firePos = new THREE.Vector3(); let denRoot = null, arcadeCan = null, arcadeTex = null;
+const flameTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 96; const g = c.getContext('2d');
+  const drop = (s, col) => { g.beginPath(); g.moveTo(32, 90 - 82 * s); g.bezierCurveTo(32 + 30 * s, 60, 32 + 26 * s, 90, 32, 90); g.bezierCurveTo(32 - 26 * s, 90, 32 - 30 * s, 60, 32, 90 - 82 * s); g.fillStyle = col; g.fill(); };
+  g.lineWidth = 5; drop(1, '#ff7a2f'); g.strokeStyle = 'rgba(43,29,58,.7)'; g.stroke(); drop(.7, '#ffc14d'); drop(.4, '#fff3b0');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const flames = [0, 1, 2].map(i => { const f = new THREE.Sprite(new THREE.SpriteMaterial({map: flameTex, transparent: true, depthWrite: false})); f.userData.i = i; denScene.add(f); return f; });
+const screenPlane = (mesh, can, w, h) => { const t = new THREE.CanvasTexture(can); t.colorSpace = THREE.SRGBColorSpace;
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t, toneMapped: false})); p.position.z = .012; mesh.add(p); return t; };
+const deskCanvas = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 296; const g = c.getContext('2d');
+  g.fillStyle = '#fff6e6'; g.fillRect(0, 0, 512, 296); g.fillStyle = '#2fe0c6'; g.fillRect(0, 0, 512, 44);
+  g.fillStyle = '#2b1d3a'; g.font = '800 26px Gluten, cursive'; g.fillText('Brody', 18, 31); g.font = '700 15px Nunito, sans-serif'; ['Work', 'About', 'Contact'].forEach((w, i) => g.fillText(w, 300 + i * 70, 28));
+  g.fillStyle = '#f6ad98'; g.fillRect(18, 60, 300, 120); g.fillStyle = '#2b1d3a'; g.font = '800 30px Gluten, cursive'; g.fillText('Websites with', 34, 110); g.fillText('a bit of magic', 34, 148);
+  g.fillStyle = '#ffe08a'; g.fillRect(336, 60, 158, 120); g.fillStyle = '#7a4bd1'; g.beginPath(); g.arc(415, 120, 34, 0, 7); g.fill();
+  ['#a9a6d8', '#61b05e', '#ff9fb0'].forEach((col, i) => { g.fillStyle = col; g.fillRect(18 + i * 162, 196, 150, 84); });
+  return c; };
+const drawArcade = time => { if (!arcadeCan) return; const g = arcadeCan.getContext('2d'), W = 256, H = 176;
+  g.fillStyle = '#1d1740'; g.fillRect(0, 0, W, H); g.fillStyle = '#3a2f7a'; for (let i = 0; i < 12; i++) g.fillRect((i * 37 - time * 40) % (W + 40) - 20, 20 + (i * 13) % 50, 3, 3);
+  g.fillStyle = '#61b05e'; g.fillRect(0, 140, W, 36);
+  const ox = (time * 90) % 340; g.fillStyle = '#ff3b30'; g.fillRect(W - ox, 122, 12, 18); g.fillRect(W - ox + 3, 116, 6, 6);
+  const jump = Math.max(0, Math.sin(time * 4.2)) * 38; g.fillStyle = '#4f86f7'; g.fillRect(56, 116 - jump, 18, 22); g.fillStyle = '#ffcfab'; g.fillRect(58, 104 - jump, 14, 12);
+  g.fillStyle = '#e2475b'; g.beginPath(); g.moveTo(56, 104 - jump); g.lineTo(65, 84 - jump); g.lineTo(74, 104 - jump); g.fill(); g.fillStyle = '#fff'; g.fillRect(58, 112 - jump, 14, 6);
+  g.fillStyle = '#ffe08a'; g.font = '700 14px monospace'; g.fillText('SCORE ' + String(Math.floor(time * 7)).padStart(5, '0'), 10, 18);
+  arcadeTex.needsUpdate = true; };
+loadModel('den.json', gltf => {
+  denRoot = gltf.scene; denScene.add(denRoot);
+  toonify(denRoot, {shadows: false, line: .8, skip: /^(Den|Rug|Tiny|Book|Lantern)/});
+  denRoot.updateMatrixWorld(true);
+  denRoot.traverse(o => {
+    if (/^Hot_/.test(o.name)) { denHot.push(o); o.userData.base = o.scale.clone(); }
+    if (o.isMesh) denMeshes.push(o);
+    if (o.name === 'FireSpot') o.getWorldPosition(firePos);
+    if (o.name === 'BackLight') o.getWorldPosition(backL.position);
+    if (o.isMesh && /WindowGlass|Flame/.test(o.material.name)) { o.material.emissive = new THREE.Color(/Flame/.test(o.material.name) ? 0xffb347 : 0xffd9a0); o.material.emissiveIntensity = /Flame/.test(o.material.name) ? 1.6 : .8; }
+    if (o.name === 'DeskScreen') screenPlane(o, deskCanvas(), .86, .5);
+    if (o.name === 'ArcadeScreen') { arcadeCan = document.createElement('canvas'); arcadeCan.width = 256; arcadeCan.height = 176; arcadeTex = screenPlane(o, arcadeCan, .72, .48); }
+  });
+  fireL.position.copy(firePos).add(new THREE.Vector3(.4, .6, 0));
+  flames.forEach((f, i) => f.position.copy(firePos).add(new THREE.Vector3(0, .05, (i - 1) * .2)));
+});
+const DEN_INFO = {
+  Hot_Desk: {tag: 'Web design', t: 'The desk', b: ['This is where the websites get made. I build sites for small businesses, and sometimes something sillier, like a valley full of gnomes.', 'Want one? The contact link will live right here.']},
+  Hot_Shelf: {tag: 'Study', t: 'The bookshelf', b: ['Commerce degree, majoring in accounting. The bottom shelf is all textbooks. Pip keeps the bookmarks.']},
+  Hot_Arcade: {tag: 'Games', t: 'The arcade', b: ["I'm building a medieval survival game in Unreal Engine 5. This little machine is where ideas get tested first.", 'The gnome on screen has never once cleared the chilli.']},
+  Hot_Plant: {tag: 'Chilli lab', t: 'The chilli plant', b: ['I cross-breed hot chillies in the backyard. This one is from the latest batch.', "Don't touch your eyes."]},
+  Hot_Bat: {tag: 'Cricket', t: 'The cricket bat', b: ['I help run the local cricket club and play on the weekends. This bat has seen a few seasons.']},
+  Hot_Fire: {tag: 'Take a seat', t: 'The fireplace', b: ['Pull up a chair. The gnomes light it every night and argue about whose turn it is.']},
+  Hot_Door: {tag: 'Coming soon', t: 'The next room', b: ["There's more of the burrow through here. It's still being dug.", 'Projects, a guestbook, maybe a pantry. Check back soon.']}
+};
+const LABEL = {Hot_Desk: 'The desk', Hot_Shelf: 'The bookshelf', Hot_Arcade: 'The arcade', Hot_Plant: 'Chilli plant', Hot_Bat: 'Cricket bat', Hot_Fire: 'The fireplace', Hot_Door: 'The next room'};
+const hotOf = o => { while (o && !/^Hot_/.test(o.name)) o = o.parent; return o; };
+let denHover = null, denOpen = null; const denFocus = new THREE.Vector3().copy(DEN_LOOK);
+const hint = $('#hint3d'), card = $('#dencard');
+const openCard = h => { const d = DEN_INFO[h.name]; if (!d) return; denOpen = h; h.getWorldPosition(denFocus);
+  card.querySelector('.tag').textContent = d.tag; card.querySelector('h3').textContent = d.t; const body = card.querySelector('.body'); body.replaceChildren(...d.b.map(x => { const p = document.createElement('p'); p.textContent = x; return p; }));
+  card.classList.add('on'); sfx.chime(79); };
+const closeCard = () => { card.classList.remove('on'); denOpen = null; denFocus.copy(DEN_LOOK); };
+$('#denclose').addEventListener('click', closeCard);
+
+/* ---------------- walking in and out ---------------- */
+let mode = 'valley', modeT = 0;
+const wipe = $('#wipe');
+const DOOR_EYE = burLocal(0, .95 * BUR.k, BUR.cut + 1.1), DOOR_LOOK = burLocal(0, .85 * BUR.k, BUR.cut - 2);
+const enterFrom = new THREE.Vector3(), enterLook = new THREE.Vector3();
+let burrowMeshes = [];
+const enterDen = () => { if (mode !== 'valley') return; mode = 'entering'; modeT = 0; enterFrom.copy(camera.position); camera.getWorldDirection(enterLook).multiplyScalar(10).add(camera.position);
+  lenis && lenis.stop(); hint.classList.remove('on'); sfx.swish(); };
+const leaveDen = () => { if (mode !== 'den') return; mode = 'leavingOut'; modeT = 0; closeCard(); wipe.classList.add('closed'); sfx.swish(); };
+$('#denexit').addEventListener('click', leaveDen);
+document.querySelectorAll('[data-den]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); enterDen(); }));
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (denOpen) closeCard(); else leaveDen(); } });
+const stepMode = dt => {
+  modeT += dt;
+  if (mode === 'entering') {
+    const q = Math.min(1, modeT / 1.5), e = q * q * (3 - 2 * q);
+    camera.position.lerpVectors(enterFrom, DOOR_EYE, e); tmp.lerpVectors(enterLook, DOOR_LOOK, Math.min(1, e * 1.6)); camera.lookAt(tmp);
+    if (modeT > 1.05) wipe.classList.add('closed');
+    if (modeT > 1.6) { mode = 'den'; modeT = 0; renderPass.scene = denScene; renderPass.camera = denCam; document.documentElement.classList.add('den'); sfx.setDen(true);
+      denCam.position.copy(DEN_EYE).add(V.set(0, 0, -1.2)); wipe.classList.remove('closed'); }
+  } else if (mode === 'leavingOut' && modeT > .55) {
+    mode = 'leaving'; modeT = 0; renderPass.scene = scene; renderPass.camera = camera; document.documentElement.classList.remove('den'); sfx.setDen(false); wipe.classList.remove('closed'); lenis && lenis.start();
+  } else if (mode === 'leaving') {
+    const q = Math.min(1, modeT / 1.4), e = q * q * (3 - 2 * q);
+    tmp2.copy(camera.position); camera.position.lerpVectors(DOOR_EYE, tmp2, e); if (q >= 1) mode = 'valley';
+  }
+};
+const denFrame = (dt, time) => {
+  // look around with the mouse, lean towards whatever is open
+  const yaw = -pmx * .55, pitch = pmy * .14;
+  tmp.copy(denFocus).sub(DEN_EYE).normalize();
+  const base = Math.atan2(tmp.x, tmp.z) + (denOpen ? 0 : yaw), el = Math.asin(THREE.MathUtils.clamp(tmp.y, -1, 1)) - (denOpen ? 0 : pitch);
+  const eye = tmp2.copy(DEN_EYE).add(V.set(0, 0, denOpen ? .55 : 0).applyAxisAngle(Yax, base));
+  denCam.position.lerp(eye, Math.min(1, dt * 3));
+  const look = V.set(Math.sin(base) * Math.cos(el), Math.sin(el), Math.cos(base) * Math.cos(el)).multiplyScalar(4).add(denCam.position);
+  denCam.userData.look = (denCam.userData.look || look.clone()).lerp(look, Math.min(1, dt * 4)); denCam.lookAt(denCam.userData.look);
+  // fire, lantern and screens
+  const fl = .75 + .25 * Math.sin(time * 9) * Math.sin(time * 5.3 + 1);
+  fireL.intensity = 7 + fl * 4; denKey.intensity = 8.5 + Math.sin(time * 2.1) * .4;
+  flames.forEach(f => { const i = f.userData.i; f.scale.set(.32 + .05 * Math.sin(time * 11 + i), (.5 + .12 * Math.sin(time * 8 + i * 2)) * (i === 1 ? 1.25 : .9), 1); });
+  drawArcade(time);
+  // hover + highlight
+  if (denRoot) {
+    ray.setFromCamera(ptr, denCam); const hit = ray.intersectObjects(denMeshes, false)[0]; const h = hit ? hotOf(hit.object) : null;
+    if (h !== denHover) { denHover = h; document.body.classList.toggle('hoverhot', !!h); if (h) { hint.textContent = LABEL[h.name]; hint.classList.add('on'); sfx.tick(); } else hint.classList.remove('on'); }
+    for (const o of denHot) { const k = o === denHover || o === denOpen ? 1.035 : 1; o.scale.lerp(V.set(o.userData.base.x * k, o.userData.base.y * k, o.userData.base.z * k), Math.min(1, dt * 10)); }
+  }
+};
+addEventListener('pointermove', e => { hint.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 14}px)`; });
+
 /* ---------------- loop ---------------- */
 const k0 = keyFor(0, narrowQ()); const cur = {p: new THREE.Vector3(...k0.p), t: new THREE.Vector3(...k0.t), tilt: k0.tilt, spin: 0};
 let lastQuack = 0, lastSpin = 0, lastIdx = -1, perfT = 0, perfN = 0, perfGood = 0, windTime = 0, t = 0, sparkT = 0, glintT = 0, introT = -1, lastF = 0, wind = 1;
 const clock = new THREE.Clock();
-const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); finishPass.uniforms.uAspect.value = innerWidth / innerHeight; U.uRes.value.set(innerWidth * DPR, innerHeight * DPR); measure(); };
+const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); denCam.aspect = camera.aspect; denCam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); finishPass.uniforms.uAspect.value = innerWidth / innerHeight; U.uRes.value.set(innerWidth * DPR, innerHeight * DPR); measure(); };
 addEventListener('resize', resize); addEventListener('load', measure); resize(); document.fonts.ready.then(measure);
 let pmx = 0, pmy = 0;
 const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -854,30 +1020,36 @@ const frame = time => {
     b.o.position.set(b.x, groundY(b.x, b.z) + 1.3 + Math.sin(t * 1.7 + b.ph) * .5, b.z);
     tmp2.copy(b.o.position).sub(b.prev); if (tmp2.lengthSq() > 1e-7) b.o.lookAt(tmp2.multiplyScalar(5).add(b.o.position));
   }
-  // gnomes: come out of the burrow, wander, chase, go home for a bit, come back out
+  // gnomes: walk out of the burrow, follow the paths, pop home for a bit, come back out
   for (const g of gnomes) {
-    if (g.state === 'inside') { g.timer -= dt; if (g.timer < 0 && loaded) { const ex = burLocal(R(-1.2, 1.2), 0, BUR.cut + 3.6); g.state = 'out'; g.o.visible = true; g.x = DOOR.x; g.z = DOOR.z; g.yaw = BUR.yaw; g.tx = ex.x; g.tz = ex.z; g.hop = 1; g.exiting = .9; g.home = R(25, 60); } continue; }
-    g.home -= dt; g.exiting = Math.max(0, (g.exiting || 0) - dt);
-    if (g.state === 'out' && g.home < 0 && g.look <= 0) { g.state = 'going'; g.tx = DOOR.x; g.tz = DOOR.z; }
-    const L = g.chase >= 0 ? gnomes[g.chase] : null;
-    if (g.state === 'out' && L && L.state === 'out' && !g.exiting) { g.tx = L.x - Math.sin(L.yaw) * 1.1; g.tz = L.z - Math.cos(L.yaw) * 1.1; }
-    let dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz);
-    if (g.state === 'going' && d < .35) { g.state = 'inside'; g.o.visible = false; g.timer = R(4, 10); if (bubbleG === g) bubbleT = 0; continue; }
-    if (d < .4 && g.state === 'out' && !(L && L.state === 'out')) { [g.tx, g.tz] = wander(); if (Math.random() < .5) { g.hop = 1; if (g.o.position.distanceTo(camera.position) < 9 && t - lastBoing > 1.2) { lastBoing = t; sfx.boing(); } } dx = g.tx - g.x; dz = g.tz - g.z; d = Math.hypot(dx, dz); }
-    const chasing = L && L.state === 'out' && g.state === 'out';
-    const sp = (reduce ? .4 : 1) * g.speed * (chasing ? Math.min(1.25, d / 1.2) : 1);
-    g.look = Math.max(0, g.look - dt); g.spinT = Math.max(0, g.spinT - dt * 1.4);
-    const want = g.look > 0 ? Math.atan2(camera.position.x - g.x, camera.position.z - g.z) : Math.atan2(dx, dz); let dy = want - g.yaw;
-    dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
-    const step = g.look > 0 ? 0 : Math.min(d, sp * dt), nx = g.x + Math.sin(g.yaw) * step, nz = g.z + Math.cos(g.yaw) * step;
-    if (g.state !== 'going' && !g.exiting && (wet(nx, nz) || (nearBurrow(nx, nz) && burLZ(nx, nz) < BUR.cut + .1))) { [g.tx, g.tz] = wander(); } else { g.x = nx; g.z = nz; }
+    if (g.state === 'inside') { g.timer -= dt; if (g.timer < 0 && loaded) { g.state = 'out'; g.o.visible = true; g.x = DOOR.x; g.z = DOOR.z; g.yaw = BUR.yaw; g.hop = 1; g.home = R(30, 70); g.at = 'D'; g.prev = null; g.route = [YARD.clone()]; g.ri = 0; } continue; }
+    g.home -= dt;
+    if (g.state === 'out' && g.home < 0 && g.look <= 0) { g.state = 'going'; const nodes = bfs(g.at, 'D'); g.route = (nodes.length > 1 ? legs(nodes) : []).concat([DOOR.clone()]); g.ri = 0; }
+    if (g.ri >= g.route.length) {
+      if (g.state === 'going') { g.state = 'inside'; g.o.visible = false; g.timer = R(5, 12); if (bubbleG === g) bubbleT = 0; continue; }
+      if (Math.random() < .3 && !g.idle) { g.idle = R(1, 3); if (Math.random() < .5 && g.o.position.distanceTo(camera.position) < 10 && t - lastBoing > 1.2) { g.hop = 1; lastBoing = t; sfx.boing(); } }
+      if (g.idle <= 0) nextLeg(g);
+    }
+    g.idle = Math.max(0, g.idle - dt); g.look = Math.max(0, g.look - dt); g.spinT = Math.max(0, g.spinT - dt * 1.4);
+    const tgt = g.route[Math.min(g.ri, g.route.length - 1)];
+    let dx = 0, dz = 0, d = 0;
+    if (tgt) { const nx0 = g.route[Math.min(g.ri + 1, g.route.length - 1)] || tgt, sx = nx0.x - tgt.x, sz = nx0.z - tgt.z, sl = Math.hypot(sx, sz) || 1;
+      const ox = g.state === 'going' && g.ri >= g.route.length - 2 ? 0 : -sz / sl * g.off, oz = g.state === 'going' && g.ri >= g.route.length - 2 ? 0 : sx / sl * g.off;
+      dx = tgt.x + ox - g.x; dz = tgt.z + oz - g.z; d = Math.hypot(dx, dz); if (d < .3) g.ri++; }
+    const moving = d > .05 && g.idle <= 0 && g.look <= 0;
+    const want = g.look > 0 ? Math.atan2(camera.position.x - g.x, camera.position.z - g.z) : g.idle > 0 ? g.yaw + Math.sin(t * 2 + g.off * 9) * .02 : Math.atan2(dx, dz);
+    let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
+    const sp = (reduce ? .4 : 1) * g.speed, step = moving ? Math.min(d, sp * dt) : 0;
+    g.x += Math.sin(g.yaw) * step; g.z += Math.cos(g.yaw) * step;
     g.hop = Math.max(0, g.hop - dt * 1.8);
     g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
-    g.mx.timeScale = Math.max(.25, step / Math.max(dt, 1e-3) / 1.6);
+    g.mx.timeScale = moving ? Math.max(.4, step / Math.max(dt, 1e-3) / 1.6) : 0.0001;
   }
   if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
     bubble.style.transform = `translate(${(_v.x * .5 + .5) * innerWidth}px, ${(-_v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`; if (bubbleT <= 0) bubble.classList.remove('on'); }
-  if (!(t % .2 < dt)) {} else { const hg = gnomeAt(); hoverGnome = hg; document.body.classList.toggle('hovergnome', !!hg); }
+  if (mode === 'valley' && t % .2 < dt) { const hg = gnomeAt(); hoverGnome = hg; document.body.classList.toggle('hovergnome', !!hg);
+    const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
+    if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = "Enter Brody's Den"; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
   for (const d of ducks) {
     if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
@@ -886,10 +1058,10 @@ const frame = time => {
   }
   if (ducks.length && t - lastQuack > 14 && Math.random() < dt * .15 && camera.position.distanceTo(pond.position) < 18) { lastQuack = t; sfx.quack(); }
   // chimney smoke puffs
-  for (const s of smoke) { s.userData.t = (s.userData.t + dt * .16) % 1; const q = s.userData.t; s.position.set(CHIM.x + Math.sin(q * 6 + t * .5) * .25 + q * 1.6 * (wind - .6), CHIM.y + q * 4.5, CHIM.z - q * .6);
-    s.scale.setScalar(.35 + q * 1.3); s.material.opacity = Math.sin(q * Math.PI) * .9; }
+  for (const s of smoke) { const S0 = s.userData.src; s.userData.t = (s.userData.t + dt * .16) % 1; const q = s.userData.t; s.position.set(S0.x + Math.sin(q * 6 + t * .5) * .25 + q * 1.6 * (wind - .6), S0.y + q * 4.5, S0.z - q * .6);
+    s.scale.setScalar((.35 + q * 1.3) * s.userData.big); s.material.opacity = Math.sin(q * Math.PI) * .9; }
   // lights come on in the burrow at night
-  burrowGlass.forEach(m => m.emissiveIntensity = night * 1.4);
+  burrowGlass.forEach(m => m.emissiveIntensity = night * 1.4); villageGlass.forEach(m => m.emissiveIntensity = night * 1.6);
   lantern.material.opacity = night * (.75 + .15 * Math.sin(t * 7) * Math.sin(t * 3.1));
   riverU.uLight.value = 1 - night * .55;
   // clouds drift
@@ -923,6 +1095,13 @@ const frame = time => {
   if (perfT > 1.5) { const avg = perfT / perfN; perfT = perfN = 0;
     if (avg > 1 / 42 && DPR > 1) setDPR(Math.max(1, DPR - .25));
     else if (avg < 1 / 57 && DPR < MAXDPR) { if (++perfGood > 2) { setDPR(Math.min(MAXDPR, DPR + .25)); perfGood = 0; } } else perfGood = 0; }
+  if (mode !== 'valley') stepMode(dt);
+  if (mode === 'den' || mode === 'leavingOut') denFrame(dt, t);
+  // tilt-shift: keep the sword (or the den) in focus, soften the top and bottom of frame
+  const inDen = renderPass.scene === denScene;
+  _v.copy(rig.position).project(camera);
+  const focus = inDen ? .5 : THREE.MathUtils.clamp(_v.y * .5 + .5, .25, .75), amt = reduce ? 0 : inDen ? 1.1 : 1.7;
+  tiltH.uniforms.r.value = tiltV.uniforms.r.value = focus; tiltH.uniforms.h.value = amt / innerWidth; tiltV.uniforms.v.value = amt / innerHeight;
   composer.render();
   requestAnimationFrame(frame);
 };

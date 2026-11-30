@@ -45,7 +45,28 @@ body{margin:0;color:var(--ink);font:500 17px/1.6 Nunito,system-ui,sans-serif;bac
 @keyframes drift{from{transform:translateX(-1900px)}to{transform:translateX(1900px)}}
 
 #gl{position:fixed;inset:0;width:100vw;height:100vh;z-index:2;display:block;pointer-events:none}
-body.hovergem,body.hovergnome{cursor:pointer}
+body.hovergem,body.hovergnome,body.hoverhot{cursor:pointer}
+#wipe{position:fixed;inset:0;z-index:70;pointer-events:none;display:grid;place-items:center;overflow:hidden}
+#wipe i{flex:none;width:30vmax;height:30vmax;border-radius:50%;box-shadow:0 0 0 220vmax var(--ink);transform:scale(8);transition:transform .55s cubic-bezier(.7,0,.3,1)}
+#wipe.closed i{transform:scale(0)}
+#hint3d{position:fixed;left:0;top:0;z-index:30;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:4px 12px;font:800 14px Nunito,sans-serif;box-shadow:0 3px 0 var(--ink);opacity:0;transition:opacity .15s;white-space:nowrap}
+#hint3d.on{opacity:1}
+.den-pill{background:var(--teal)}
+#denui{position:fixed;inset:0;z-index:12;pointer-events:none;display:none}
+html.den #denui{display:block}
+html.den{overflow:hidden}
+html.den main,html.den footer,html.den .hint,html.den #gbub{visibility:hidden}
+html.den nav ul{display:none}
+.denhead{position:absolute;left:max(4vw,16px);top:86px;max-width:340px;color:var(--paper)}
+.denhead h2{-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);font-size:clamp(38px,5vw,58px)}
+.denhead p{font-weight:800;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:8px 12px;box-shadow:0 4px 0 var(--ink);display:inline-block;margin-top:6px;pointer-events:auto}
+#denexit{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);pointer-events:auto}
+#denexit:hover{transform:translateX(-50%) translateY(-2px)}
+#dencard{position:absolute;right:max(4vw,16px);top:50%;width:min(380px,calc(100vw - 32px));pointer-events:auto;opacity:0;transform:translateY(-40%) scale(.92) rotate(1.5deg);transition:opacity .25s,transform .45s cubic-bezier(.3,1.6,.5,1);visibility:hidden}
+#dencard.on{opacity:1;transform:translateY(-50%);visibility:visible}
+#dencard h3{font-size:30px;margin:2px 0 10px}
+#dencard .x{position:absolute;right:12px;top:10px;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 22px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+@media(max-width:700px){#dencard{top:auto;bottom:96px;right:16px;transform:translateY(20px)}#dencard.on{transform:none}.denhead{top:76px}}
 #gbub{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:6px 12px;font:800 15px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s;margin-top:-12px}
 #gbub::after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;margin-left:-6px;background:var(--paper);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 #gbub.on{opacity:1}
@@ -205,6 +226,13 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 </div></div>
 
 <div id="gbub" aria-live="polite"></div>
+<div id="wipe" aria-hidden="true"><i></i></div>
+<div id="hint3d" aria-hidden="true"></div>
+<div id="denui">
+  <div class="denhead"><h2>Brody's Den</h2><p>Have a look around. Hover things and click the ones that wiggle.</p></div>
+  <aside id="dencard" class="card" aria-live="polite"><button class="x" id="denclose" type="button" aria-label="Close">&times;</button><span class="tag"></span><h3></h3><div class="body"></div><p class="small">Placeholder words for now. Swap in your own.</p></aside>
+  <button class="btn" id="denexit" type="button">Back outside</button>
+</div>
 <canvas id="gl" aria-label="A cartoon sword with a gold guard and a glowing teal gem"></canvas>
 
 <nav>
@@ -215,6 +243,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <li><a class="pill" href="#gem" data-to="#gem">Gem</a></li>
     <li><a class="pill" href="#map" data-to="#map">Map</a></li>
     <li><a class="pill" href="#engrave" data-to="#engrave">Engrave</a></li>
+    <li><a class="pill den-pill" href="#top" data-den>Brody's Den</a></li>
   </ul>
   <div class="sndwrap"><button class="pill snd" id="snd" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="3" height="6" rx="1.5"/><rect x="8.5" y="5" width="3" height="14" rx="1.5"/><rect x="14" y="8" width="3" height="8" rx="1.5"/><rect x="19.5" y="10" width="2.5" height="4" rx="1.2"/></svg><span>Sound off</span></button>
   <div class="tip" id="sndtip">Turn the sound on for the full valley</div></div>
@@ -229,6 +258,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
       <div class="row rv">
         <a class="btn" href="#legend" data-to="#legend">Start the quest</a>
         <a class="btn alt" href="#engrave" data-to="#engrave">Put your name on it</a>
+        <a class="btn teal" href="#top" data-den>Visit Brody's Den</a>
       </div>
     </div>
     <div class="hint" aria-hidden="true"><i></i>scroll</div>
