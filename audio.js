@@ -262,4 +262,16 @@ function setOn(v) {
   master.gain.setTargetAtTime(v ? .225 : 0, ctx.currentTime, .25);
   if (!v) setTimeout(() => { if (!on) ctx.suspend(); }, 900);
 }
-export const sfx = {setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};
+
+function plop(big = 0) {
+  if (!on) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(big ? 300 : 520, t); o.frequency.exponentialRampToValueAtTime(big ? 90 : 180, t + .12);
+  o.connect(g).connect(sfxBus); env(g, t, .002, big ? .3 : .12, .14); o.start(t); o.stop(t + .2);
+  if (big) { const n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = .7;
+    n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .004, .22, .35); n.start(t); n.stop(t + .5); }
+}
+function reel() { if (!on) return; const t = ctx.currentTime; for (let i = 0; i < 5; i++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 2200 + i * 40;
+  o.connect(g).connect(sfxBus); env(g, t + i * .035, .001, .02, .02); o.start(t + i * .035); o.stop(t + i * .035 + .03); } }
+function whiff() { if (!on) return; const t = ctx.currentTime, n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1);
+  f.type = 'bandpass'; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(3000, t + .25); n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .01, .12, .25); n.start(t); n.stop(t + .4); }
+export const sfx = {plop, reel, whiff, setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};

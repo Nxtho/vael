@@ -1023,7 +1023,7 @@ const enterDen = () => { if (mode !== 'valley' && mode !== 'walk') return; walkR
 const leaveDen = () => { if (mode !== 'den') return; mode = 'leavingOut'; modeT = 0; closeCard(); wipe.classList.add('closed'); sfx.swish(); };
 $('#denexit').addEventListener('click', leaveDen);
 document.querySelectorAll('[data-den]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); enterDen(); }));
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (denOpen) closeCard(); else if (mode === 'walk') exitWalk(); else leaveDen(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (denOpen) closeCard(); else if (mode === 'walk') { if (fishing.state !== 'off') stopFishing(); else exitWalk(); } else leaveDen(); } });
 
 /* ---------------- walk mode: play as Brody ---------------- */
 let walkReturn = false;
@@ -1057,13 +1057,15 @@ addEventListener('pointermove', e => {
 });
 const endPtr = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joyEl.classList.remove('on'); } if (e.pointerId === walkCamS.drag) walkCamS.drag = null; };
 addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
-const canStand = (x, z, fy = 0, step = .1) => { if (wet(x, z) || Math.hypot(x - 2, z + 16) > 46 || Math.hypot(x, z) < 1.6) return false; for (const r of residents) if (Math.hypot(x - r.hut.position.x, z - r.hut.position.z) < 1.05) return false;
+const onJetty = (x, z) => Math.abs(z - JETTY.z) < .48 && x > JETTY.tip - .1 && x < JETTY.x + .2;
+const canStand = (x, z, fy = 0, step = .1) => { if ((wet(x, z) && !onJetty(x, z)) || Math.hypot(x - 2, z + 16) > 46 || Math.hypot(x, z) < 1.6) return false; for (const r of residents) if (Math.hypot(x - r.hut.position.x, z - r.hut.position.z) < 1.05) return false;
   const y = groundY(x, z); return y < 1.25 || y - fy < step * .9; };
 const MOOSE_HI = ["G'day!", 'Ello mate', 'Oi oi', 'Nice day for it'];
 const updateMoose = dt => {
   if (!moose.o) return;
   let vx = 0, vz = 0, want = 0;
-  if (mode === 'walk') {
+  if (mode === 'walk' && fishing.state !== 'off') { want = 0; }
+  else if (mode === 'walk') {
     let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, iy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
     const cy = walkCamS.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy);
@@ -1081,7 +1083,7 @@ const updateMoose = dt => {
     if (canStand(nx, nz, fy, step)) { moose.x = nx; moose.z = nz; } else if (canStand(nx, moose.z, fy, step)) moose.x = nx; else if (canStand(moose.x, nz, fy, step)) moose.z = nz;
   }
   moose.hop = Math.max(0, moose.hop - dt * 2.5);
-  moose.o.position.set(moose.x, groundY(moose.x, moose.z) + Math.sin(moose.hop * Math.PI) * .35, moose.z); moose.o.rotation.y = moose.yaw;
+  moose.o.position.set(moose.x, (onJetty(moose.x, moose.z) ? JETTY.y : groundY(moose.x, moose.z)) + Math.sin(moose.hop * Math.PI) * .35, moose.z); moose.o.rotation.y = moose.yaw;
   moose.anim += ((moose.speed > .15 ? moose.speed / 2.2 : 0) - moose.anim) * Math.min(1, dt * 5); moose.mx.timeScale = Math.max(.0001, moose.anim);
   if (mode !== 'walk') return;
   // say hi to gnomes you bump into, and offer the door
@@ -1098,6 +1100,96 @@ const walkCam = dt => {
   if (!walkCamS.pos) walkCamS.pos = tmp.clone(); walkCamS.pos.lerp(tmp, SNAP ? 1 : 1 - Math.exp(-dt * 7));
   camera.position.copy(walkCamS.pos); camera.lookAt(m.x, m.y + 1.05, m.z);
 };
+
+/* ---------------- fishing off the jetty ---------------- */
+const JETTY = {x: 2.6, z: -8.6, tip: -.95, y: .47};
+const CATCHES = [
+  {id: 'Fish_Cod', name: 'Murray Cod', line: 'Older than the river and twice as grumpy.', w: .2, zone: .13, cm: [55, 110]},
+  {id: 'Fish_Carp', name: 'Carp', line: "Says he's a lawyer. He is not a lawyer.", w: .3, zone: .2, cm: [30, 70]},
+  {id: 'Fish_Perch', name: 'Golden Perch', line: 'Shiny, and absolutely knows it.', w: .24, zone: .16, cm: [25, 50]},
+  {id: 'Fish_Yabby', name: 'Yabby', line: "Not a fish. Don't tell him.", w: .16, zone: .2, cm: [8, 16]},
+  {id: 'Fish_Boot', name: 'Old Boot', line: 'A classic. Size 11, left foot.', w: .1, zone: .3, cm: [29, 31]}];
+const fishing = {state: 'off', t: 0, power: 0, target: new THREE.Vector3(), from: new THREE.Vector3(), biteAt: 0, nibbles: [], catch: null, hits: 0, marker: 0, dir: 1, zoneAt: .5, jumpT: 0};
+const fishKit = {}, fishUI = $('#fishui'), fishBar = $('#fishbar'), fishMsg = $('#fishmsg'), fishCard = $('#fishcard'), fishBtn = $('#fishbtn');
+let fishLog = {}; try { fishLog = JSON.parse(localStorage.getItem('vael-fish') || '{}'); } catch {}
+const lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({length: 16}, () => new THREE.Vector3()));
+const fishLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({color: 0x2b1d3a, transparent: true, opacity: .8})); fishLine.frustumCulled = false; fishLine.visible = false; scene.add(fishLine);
+loadModel('fishing.json', gltf => {
+  toonify(gltf.scene, {line: .8});
+  for (const n of ['Jetty', 'Rod', 'Bobber', ...CATCHES.map(c => c.id)]) { const o = gltf.scene.getObjectByName(n); if (o) { o.removeFromParent(); o.position.set(0, 0, 0); fishKit[n] = o; } }
+  const j = fishKit.Jetty; j.position.set(JETTY.x, groundY(JETTY.x, JETTY.z), JETTY.z); j.rotation.y = -Math.PI / 2; j.scale.set(1, 1, 1.02); scene.add(j);
+  fishKit.Bobber.visible = false; fishKit.Bobber.scale.setScalar(1.3); scene.add(fishKit.Bobber);
+  fishKit.Rod.visible = false; fishKit.Rod.scale.setScalar(1.15);
+  CATCHES.forEach(c => { const o = fishKit[c.id]; if (o) { o.visible = false; scene.add(o); } });
+});
+const attachRod = on => { const r = fishKit.Rod; if (!r || !moose.o) return;
+  if (on && !r.parent) { const head = moose.o.getObjectByName('Head') || moose.o; head.add(r); r.position.set(0, -.2, .5); r.rotation.set(-.15, 0, 0); }
+  r.visible = on; };
+const rodTip = v => { const tip = fishKit.Rod && fishKit.Rod.getObjectByName('Tip'); return tip ? tip.getWorldPosition(v) : v.copy(moose.o.position).add(_v2.set(0, 2, 0)); };
+const _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const atJettyEnd = () => mode === 'walk' && Math.abs(moose.z - JETTY.z) < .5 && moose.x < JETTY.tip + 1.1;
+const fishSay = (txt, hold = 0) => { fishMsg.textContent = txt; fishMsg.classList.add('on'); fishing.msgT = hold; };
+const setFish = st => { fishing.state = st; fishing.t = 0;
+  fishUI.classList.toggle('on', st !== 'off'); fishBar.classList.toggle('on', st === 'aim' || st === 'reel'); fishBar.classList.toggle('reel', st === 'reel');
+  fishBtn.textContent = {off: matchMedia('(hover: none)').matches ? 'Tap to fish' : 'Press F to fish', aim: 'Cast!', cast: '...', wait: 'Strike!', bite: 'Strike!', reel: 'Reel!', result: 'Fish again'}[st]; };
+const startFishing = () => { if (!fishKit.Rod) return; moose.yaw = -Math.PI / 2; moose.x = Math.min(moose.x, JETTY.tip + .8); moose.z = JETTY.z; moose.speed = 0;
+  walkCamS.yaw = moose.yaw + Math.PI + .38; walkCamS.pitch = .34; walkCamS.dist = 6.2; attachRod(true); setFish('aim'); fishSay('Time it right, then cast'); sfx.pop(); };
+const stopFishing = () => { attachRod(false); fishKit.Bobber && (fishKit.Bobber.visible = false); fishLine.visible = false; fishCard.classList.remove('on'); fishMsg.classList.remove('on'); setFish('off'); };
+const pickCatch = () => { let r = Math.random() * CATCHES.reduce((a, c) => a + c.w, 0); for (const c of CATCHES) { r -= c.w; if (r <= 0) return c; } return CATCHES[0]; };
+const fishAction = () => {
+  const f = fishing;
+  if (f.state === 'off') { if (atJettyEnd()) startFishing(); return; }
+  if (f.state === 'aim') { const p = f.power; const d = 1.6 + p * 2.6;
+    f.target.set(JETTY.tip - d, 0, JETTY.z + (Math.random() - .5) * 1.6 * p); if (!inPond(f.target.x, f.target.z)) f.target.set(POND.x + .6, 0, POND.z);
+    f.target.y = pond.position.y + .03; rodTip(f.from); fishKit.Bobber.visible = true; fishLine.visible = true; sfx.whiff(); setFish('cast'); fishMsg.classList.remove('on'); return; }
+  if (f.state === 'wait') { fishSay('Too early! You spooked it', 1.6); sfx.plop(); setFish('aim'); fishKit.Bobber.visible = false; fishLine.visible = false; return; }
+  if (f.state === 'bite') { f.catch = pickCatch(); f.hits = 0; fishBar.style.setProperty('--hits', 0); f.marker = 0; f.dir = 1; f.zoneAt = .3 + Math.random() * .4; setFish('reel'); fishSay('Stop the marker in the green, 3 times'); sfx.reel(); return; }
+  if (f.state === 'reel') { const z = f.catch.zone; const ok = Math.abs(f.marker - f.zoneAt) < z / 2;
+    if (ok) { f.hits++; sfx.reel(); fishBar.style.setProperty('--hits', f.hits); if (f.hits >= 3) { landCatch(); return; } f.zoneAt = .2 + Math.random() * .6; fishBar.classList.remove('hit'); void fishBar.offsetWidth; fishBar.classList.add('hit'); }
+    else { fishSay('Snapped the line! It got away', 1.8); sfx.plop(1); setFish('aim'); fishKit.Bobber.visible = false; fishLine.visible = false; }
+    return; }
+  if (f.state === 'result') { fishCard.classList.remove('on'); CATCHES.forEach(c => fishKit[c.id] && (fishKit[c.id].visible = false)); setFish('aim'); fishSay('Time it right, then cast'); }
+};
+const landCatch = () => { const f = fishing, c = f.catch, cm = Math.round(c.cm[0] + Math.random() * (c.cm[1] - c.cm[0]));
+  fishLog[c.id] = (fishLog[c.id] || 0) + 1; try { localStorage.setItem('vael-fish', JSON.stringify(fishLog)); } catch {}
+  const total = Object.values(fishLog).reduce((a, b) => a + b, 0);
+  $('#fcname').textContent = c.name; $('#fcline').textContent = c.line; $('#fcsize').textContent = c.id === 'Fish_Boot' ? 'Size 11' : cm + ' cm';
+  $('#fctotal').textContent = `Caught so far: ${total}` + (Object.keys(fishLog).length === CATCHES.length ? ' (full set!)' : ` (${Object.keys(fishLog).length} of ${CATCHES.length} kinds)`);
+  f.jumpT = 0; f.fishObj = fishKit[c.id]; if (f.fishObj) f.fishObj.visible = true; fishKit.Bobber.visible = false; fishLine.visible = false;
+  sfx.plop(1); setTimeout(() => { sfx.chime(84); cheer(); }, 500); setFish('result'); fishMsg.classList.remove('on'); setTimeout(() => fishCard.classList.add('on'), 700); };
+const updateFishing = dt => {
+  const f = fishing; f.t += dt;
+  if (f.msgT > 0) { f.msgT -= dt; if (f.msgT <= 0) fishMsg.classList.remove('on'); }
+  if (mode !== 'walk') { if (f.state !== 'off') stopFishing(); fishBtn.classList.remove('on'); return; }
+  const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || Math.hypot(joy.x, joy.y) > .3;
+  if (f.state !== 'off' && moving && f.state !== 'reel') stopFishing();
+  fishBtn.classList.toggle('on', f.state !== 'off' || atJettyEnd());
+  if (f.state === 'off') return;
+  const bob = fishKit.Bobber;
+  if (f.state === 'aim') { f.power = .5 - .5 * Math.cos(f.t * 3.2); fishBar.style.setProperty('--m', f.power); fishBar.style.setProperty('--zw', .16); fishBar.style.setProperty('--z', .86); }
+  if (f.state === 'cast') { const q = Math.min(1, f.t / .75); bob.position.lerpVectors(f.from, f.target, q); bob.position.y += Math.sin(q * Math.PI) * 1.6 * (1 - q * .3);
+    if (q >= 1) { sfx.plop(1); setFish('wait'); f.biteAt = 2 + Math.random() * 4.5; f.nibbles = [f.biteAt * .35, f.biteAt * .7].filter(() => Math.random() < .8); } }
+  if (f.state === 'wait' || f.state === 'bite') {
+    let dip = 0; for (const n of f.nibbles) { const k = f.t - n; if (k > 0 && k < .35) dip = Math.max(dip, Math.sin(k / .35 * Math.PI) * .05); }
+    if (f.state === 'wait') { for (const n of f.nibbles) if (f.t >= n && f.t - dt < n) sfx.plop();
+      if (f.t >= f.biteAt) { setFish('bite'); sfx.plop(1); fishSay('!', 0); fishMsg.classList.add('bang'); } }
+    if (f.state === 'bite') { dip = .16 + Math.sin(f.t * 30) * .03; if (f.t > .95) { fishMsg.classList.remove('bang'); fishSay('Too slow, it got away', 1.6); setFish('aim'); bob.visible = false; fishLine.visible = false; } }
+    else fishMsg.classList.remove('bang');
+    bob.position.set(f.target.x, f.target.y - dip + Math.sin(t * 2.2) * .015, f.target.z); }
+  if (f.state === 'reel') { f.marker += f.dir * dt * (.9 + f.hits * .35); if (f.marker > 1) { f.marker = 1; f.dir = -1; } if (f.marker < 0) { f.marker = 0; f.dir = 1; }
+    fishBar.style.setProperty('--m', f.marker); fishBar.style.setProperty('--z', f.zoneAt); fishBar.style.setProperty('--zw', f.catch.zone);
+    bob.position.set(f.target.x + Math.sin(t * 9) * .08, f.target.y - .1, f.target.z + Math.cos(t * 7) * .08); }
+  if (f.state === 'result' && f.fishObj) { f.jumpT += dt; const q = Math.min(1, f.jumpT / .8); rodTip(_v3);
+    f.fishObj.position.lerpVectors(f.target, _v3.add(_v2.set(0, -.5, 0)), q); f.fishObj.position.y += Math.sin(q * Math.PI) * 1.5;
+    f.fishObj.rotation.set(0, t * (q < 1 ? 6 : 1.2), q < 1 ? Math.sin(t * 20) * .4 : Math.sin(t * 8) * .25); f.fishObj.scale.setScalar(.9); }
+  // the line: sags from rod tip to bobber
+  if (fishLine.visible) { rodTip(_v3); const p = lineGeo.attributes.position, end = bob.position, sag = f.state === 'reel' ? .05 : .5;
+    for (let i = 0; i < 16; i++) { const u = i / 15; p.setXYZ(i, _v3.x + (end.x - _v3.x) * u, _v3.y + (end.y - _v3.y) * u - Math.sin(u * Math.PI) * sag, _v3.z + (end.z - _v3.z) * u); }
+    p.needsUpdate = true; }
+};
+addEventListener('keydown', e => { if (mode !== 'walk') return; if (e.code === 'KeyF' || (e.code === 'Space' && fishing.state !== 'off')) { e.preventDefault(); if (!e.repeat) fishAction(); } });
+fishBtn.addEventListener('click', e => { e.stopPropagation(); fishAction(); });
+$('#fcagain').addEventListener('click', e => { e.stopPropagation(); fishAction(); });
 const stepMode = dt => {
   modeT += dt;
   if (mode === 'entering') {
@@ -1254,7 +1346,7 @@ const frame = time => {
     const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = "Enter Brody's Den"; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
-  updateMoose(dt); updateResidents(dt);
+  updateMoose(dt); updateResidents(dt); updateFishing(dt);
   for (const d of ducks) {
     if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
     else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
@@ -1310,4 +1402,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose, keys, enterWalk, walkCamS, canStand, groundY, wet, residents, PLOTS, GARDEN, DOOR, getMode: () => mode, pathDist, riverDist, nearBurrow, YARD, VC, POND};
+if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose, keys, enterWalk, walkCamS, canStand, groundY, wet, residents, PLOTS, GARDEN, fishing, fishAction, JETTY, DOOR, getMode: () => mode, pathDist, riverDist, nearBurrow, YARD, VC, POND};

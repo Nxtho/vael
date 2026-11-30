@@ -108,6 +108,31 @@ html.walk canvas#gl{touch-action:none;cursor:grab}
 .jnote{font-size:14px;margin:14px 0 10px;opacity:.85}
 .jerr{font-weight:800;margin-left:12px}
 @media(max-width:520px){.jgrid{grid-template-columns:1fr}.jprevwrap{display:flex;align-items:center;gap:12px;justify-content:center}#jprev{width:90px;height:112px}}
+#fishbtn{position:absolute;right:max(4vw,16px);bottom:84px;pointer-events:auto;opacity:0;transform:scale(.8);transition:opacity .2s,transform .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none;background:#9fd8ff}
+#fishbtn.on{opacity:1;transform:none;pointer-events:auto}
+#fishui{position:absolute;inset:0;pointer-events:none;display:none}
+#fishui.on{display:block}
+#fishmsg{position:absolute;left:50%;top:22%;transform:translateX(-50%) scale(.8);opacity:0;transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1);background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:6px 16px;font:800 18px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
+#fishmsg.on{opacity:1;transform:translateX(-50%)}
+#fishmsg.bang{font-size:54px;padding:0 26px;background:#f6c445;animation:bang .3s infinite alternate}
+@keyframes bang{to{transform:translateX(-50%) rotate(6deg) scale(1.08)}}
+#fishbar{position:absolute;left:50%;bottom:140px;width:min(420px,80vw);height:30px;margin-left:min(-210px,-40vw);border:3px solid var(--ink);border-radius:999px;background:var(--paper);box-shadow:0 4px 0 var(--ink);opacity:0;transition:opacity .2s;overflow:visible}
+#fishbar.on{opacity:1}
+#fishbar .zone{position:absolute;top:3px;bottom:3px;left:calc((var(--z,.5) - var(--zw,.2) / 2) * 100%);width:calc(var(--zw,.2) * 100%);background:#3fbf7f;border-radius:999px}
+#fishbar:not(.reel) .zone{background:linear-gradient(90deg,#f6c445,#3fbf7f)}
+#fishbar .mk{position:absolute;top:-8px;bottom:-8px;width:8px;margin-left:-4px;left:calc(var(--m,0) * 100%);background:var(--ink);border-radius:4px}
+#fishbar .dots{position:absolute;left:50%;top:-30px;transform:translateX(-50%);display:none;gap:6px}
+#fishbar.reel .dots{display:flex}
+#fishbar .dots i{width:16px;height:16px;border-radius:50%;border:3px solid var(--ink);background:var(--paper)}
+#fishbar .dots i:nth-child(-n+3){background:var(--paper)}
+#fishbar[style*="--hits: 1"] .dots i:nth-child(1),#fishbar[style*="--hits: 2"] .dots i:nth-child(-n+2),#fishbar[style*="--hits: 3"] .dots i{background:#3fbf7f}
+#fishbar.hit{animation:hit .25s}
+@keyframes hit{50%{transform:scale(1.06)}}
+#fishcard{position:absolute;right:max(4vw,16px);top:50%;width:min(340px,calc(100vw - 32px));pointer-events:auto;opacity:0;visibility:hidden;transform:translateY(-40%) scale(.92) rotate(1.5deg);transition:opacity .25s,transform .45s cubic-bezier(.3,1.6,.5,1),visibility .25s}
+#fishcard.on{opacity:1;visibility:visible;transform:translateY(-50%)}
+#fishcard h3{font-size:30px;margin:4px 0 6px}
+.fcmeta{font-size:14px;margin:8px 0 14px}
+@media(max-width:700px){#fishcard{top:auto;bottom:150px;transform:translateY(20px)}#fishcard.on{transform:none}}
 #gbub{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:6px 12px;font:800 15px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s;margin-top:-12px}
 #gbub::after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;margin-left:-6px;background:var(--paper);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 #gbub.on{opacity:1}
@@ -305,6 +330,18 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
   <button class="btn alt" id="walkexit" type="button">Back to the page</button>
   <div class="walkhelp"><span class="kb"><b>WASD</b> or arrows to walk &middot; <b>Shift</b> to run &middot; drag to look &middot; <b>Esc</b> to stop</span><span class="tc">Left thumb to walk &middot; drag right side to look</span></div>
   <button class="btn teal" id="walkprompt" type="button">Press E to go inside</button>
+  <button class="btn" id="fishbtn" type="button">Press F to fish</button>
+  <div id="fishui">
+    <div id="fishmsg"></div>
+    <div id="fishbar"><span class="zone"></span><span class="mk"></span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="card" id="fishcard">
+      <span class="tag">You caught</span>
+      <h3 id="fcname">A fish</h3>
+      <p id="fcline"></p>
+      <p class="fcmeta"><b id="fcsize"></b> &middot; <span id="fctotal"></span></p>
+      <button class="btn teal" id="fcagain" type="button">Cast again</button>
+    </div>
+  </div>
   <div id="joy"><i></i></div>
 </div>
 <div id="denui">
