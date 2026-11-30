@@ -185,6 +185,29 @@ html.den .cartpill{display:inline-flex}
 .sghow svg{width:150px;height:150px}
 #sgsteps p{margin:4px 0;font-size:14px}
 @media(max-width:760px){.pphoto{left:12px;right:12px;width:auto;top:74px;transform:none;max-height:38vh;aspect-ratio:auto}#pview.on .pphoto{transform:none}.pphoto img{object-position:center 30%}.pmode{top:auto;bottom:calc(56vh + 22px);left:12px}.sghow{grid-template-columns:1fr}.sghow svg{margin:auto}}
+.tabbar{display:none}
+@media(max-width:700px){
+  .tabbar{display:flex;position:fixed;left:10px;right:10px;bottom:10px;z-index:30;background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:0 5px 0 var(--ink);padding:4px;justify-content:space-around}
+  .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;border:0;background:none;padding:5px 0;border-radius:16px;font:800 12px Nunito;color:var(--ink);cursor:pointer}
+  .tabbar button:active{background:var(--butter)}
+  .tabbar svg{width:28px;height:28px}
+  html.pv .tabbar,html.den #denexit~.tabbar{display:none}
+  .snd span{display:none}.snd{padding:0 12px}
+  .cats button{grid-template-columns:38px minmax(0,1fr);padding:8px 10px}.cats svg{width:38px;height:38px}.cats b{font-size:16px}
+  .sec{padding-bottom:96px}
+  #denexit,#dencart{bottom:86px}
+  #toast{bottom:92px}
+  footer{padding-bottom:96px}
+}
+html.pv .tabbar{display:none}
+.sparkburst{position:fixed;z-index:70;pointer-events:none;width:14px;height:14px;margin:-7px;background:#f6c445;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:burst .7s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(180deg) scale(.2);opacity:0}}
+#pcan{touch-action:none}
+#pview.m3d #pcan{cursor:grab}
+#pview.m3d #pcan:active{cursor:grabbing}
+.dragtip{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(255,246,230,.92);border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font:800 12px Nunito;opacity:0;transition:opacity .3s;pointer-events:none}
+#pview.m3d .dragtip{opacity:1}
+@media(max-width:760px){.dragtip{display:none}}
 #gbub{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:6px 12px;font:800 15px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s;margin-top:-12px}
 #gbub::after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;margin-left:-6px;background:var(--paper);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 #gbub.on{opacity:1}
@@ -349,6 +372,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 <div id="pview" role="dialog" aria-modal="true" aria-labelledby="pname">
   <canvas id="pcan" aria-hidden="true"></canvas>
   <figure class="pphoto" id="pphoto"><img id="pimg" alt="" decoding="async"><figcaption>Placeholder photo · real product shots coming</figcaption></figure>
+  <div class="dragtip">Drag to spin it</div>
   <div class="pmode" role="group" aria-label="View"><button type="button" data-m="photo" class="on">Photo</button><button type="button" data-m="3d">3D</button></div>
   <div class="card pcard">
     <button class="x" id="pclose" type="button" aria-label="Back to the shop">&times;</button>
@@ -434,6 +458,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <p class="small">Placeholder measurements until the first samples arrive. Best tip: lay a top you already love flat and compare.</p>
   </div>
 </div>
+<div class="tabbar" role="navigation" aria-label="Shop categories"><button type="button" data-cat="shirts"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 10l-14 8 6 12 6-3v27h24V27l6 3 6-12-14-8c-2 5-6 7-10 7s-8-2-10-7z" fill="#fff6e6" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/></svg><span>Shirts</span></button><button type="button" data-cat="pants"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28l4 50H36l-4-30-4 30H14z" fill="#4f86f7" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/></svg><span>Pants</span></button><button type="button" data-cat="hoodies"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 12c0-6 16-6 16 0l14 8 4 30h-8l-3-20v26H17V30l-3 20H6l4-30z" fill="#9b6cf0" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/></svg><span>Hoodies</span></button><button type="button" data-cat="socks"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h14v30l12 8c4 3 2 12-6 12H26c-6 0-8-6-6-10z" fill="#f6c445" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/><path d="M22 15h14" stroke="#e2475b" stroke-width="6"/></svg><span>Socks</span></button></div>
 <div id="toast" role="status"></div>
 <div id="denui">
   <div class="denhead"><h2>The Burrow Shop</h2><p>Click a display to see the gear. The counter is through the round door.</p></div>

@@ -1066,9 +1066,9 @@ const setupProductStage = () => {
   const top = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, .02, 56), toon(0x3fbf7f)); top.position.y = .01; pScene.add(top);
 };
 const sizeStage = () => { if (!pviewR) return; const w = innerWidth, h = innerHeight; pviewR.setSize(w, h, false); pCam.aspect = w / h;
-  const narrow = w < 760, a = w / h, d = narrow ? 10.5 : 9.2, lx = narrow ? -.1 : -.1 + .3 * Math.tan(Math.PI / 12) * d * a * 1.05;
-  pCam.position.set(lx, narrow ? 2.2 : 2.0, d); pCam.lookAt(lx, narrow ? 1.1 : 1.35, 0);
-  if (narrow) pCam.setViewOffset(w, h, 0, h * .22, w, h); else pCam.clearViewOffset(); pCam.updateProjectionMatrix(); };
+  const narrow = w < 760, a = w / h, d = narrow ? 17 : 9.2, lx = narrow ? -.25 : -.1 + .3 * Math.tan(Math.PI / 12) * d * a * 1.05;
+  pCam.position.set(lx, narrow ? 3.2 : 2.0, d); pCam.lookAt(lx, narrow ? 1.25 : 1.35, 0);
+  if (narrow) pCam.setViewOffset(w, h, 0, h * .27, w, h); else pCam.clearViewOffset(); pCam.updateProjectionMatrix(); };
 addEventListener('resize', sizeStage);
 const showProduct = () => {
   const p = pState.list[pState.i], cat = CATS[p.cat]; pState.col = pState.col && p.cols.includes(pState.col) ? pState.col : p.cols[0];
@@ -1082,8 +1082,8 @@ const showProduct = () => {
   // stage: gnome wearing it, the piece floating beside
   if (pGnome) pScene.remove(pGnome); if (pItem) pScene.remove(pItem);
   if (gnomeSrc) { pGnome = gnomeSrc.scene.clone(true); const base = randomOutfit(0xe2475b); base.beard = 0xfbf7ee; base.top = 'Tee'; base.topCol = COLS.cream; base.art = null;
-    if (cat.top) { base.top = cat.top; base.topCol = COLS[pState.col]; base.art = p.art; } else if (p.cat === 'pants') base.pantsCol = COLS[pState.col]; else base.socksCol = COLS[pState.col];
-    dress(pGnome, base); pGnome.scale.setScalar(1.25); pGnome.position.set(-1.15, 0, .55); pGnome.userData.mx = new THREE.AnimationMixer(pGnome);
+    if (cat.top) { base.top = cat.top; base.topCol = COLS[pState.col]; base.art = p.art; } else if (p.cat === 'pants') { base.pantsCol = COLS[pState.col]; base.topCol = COLS.butter; } else { base.socksCol = COLS[pState.col]; base.topCol = COLS.teal; base.pantsCol = COLS.ink; }
+    dress(pGnome, base); const lower = p.cat === 'pants' || p.cat === 'socks'; pGnome.scale.setScalar(lower ? 1.55 : 1.25); pGnome.position.set(lower ? -1.05 : -1.15, 0, lower ? .9 : .55); pGnome.userData.lower = lower; pGnome.userData.mx = new THREE.AnimationMixer(pGnome);
     gnomeSrc.animations.forEach(c => { const a = pGnome.userData.mx.clipAction(c); a.play(); a.timeScale = .55; }); pScene.add(pGnome); }
   if (clothesSrc) { const src = clothesSrc.scene.getObjectByName(cat.item); if (src) {
     const SS = 1.3, grp = new THREE.Group(), stand = clothesSrc.scene.getObjectByName('Stand').clone(true); toonify(stand, {shadows: false, line: 1});
@@ -1099,7 +1099,7 @@ const openCategory = key => {
   if (mode !== 'den') return;
   const hot = denHot.find(h => h.name === {shirts: 'Hot_Shirts', hoodies: 'Hot_Hoodies', pants: 'Hot_Pants', socks: 'Hot_Socks'}[key]);
   if (hot) { denOpen = hot; hot.getWorldPosition(denFocus); }
-  setupProductStage(); sizeStage(); pState.list = PRODUCTS.filter(p => p.cat === key); pState.i = 0; pState.col = ''; showProduct();
+  setupProductStage(); sizeStage(); pState.list = PRODUCTS.filter(p => p.cat === key); pState.i = 0; pSpin = 0; pVel = 0; pState.col = ''; showProduct();
   pviewOpen = true; setMode('photo'); pview.classList.add('on'); document.documentElement.classList.add('pv'); sfx.chime(79);
 };
 const closeProduct = () => { pviewOpen = false; pview.classList.remove('on'); document.documentElement.classList.remove('pv'); closeCard(); };
@@ -1107,12 +1107,22 @@ const openHot = h => { if (h.name === 'Hot_Counter') { openCart(); return; } con
 $('#pclose').addEventListener('click', closeProduct);
 $('#pprev').addEventListener('click', () => { pState.i = (pState.i + pState.list.length - 1) % pState.list.length; showProduct(); sfx.swish(); });
 $('#pnext').addEventListener('click', () => { pState.i = (pState.i + 1) % pState.list.length; showProduct(); sfx.swish(); });
+const burst = el => { const r = el.getBoundingClientRect(), cols = ['#f6c445', '#ff9fd2', '#2fe0c6', '#fff6e6'];
+  for (let i = 0; i < 16; i++) { const d = document.createElement('i'); d.className = 'sparkburst'; const a = i / 16 * 6.283 + Math.random() * .3, dist = 50 + Math.random() * 50;
+    d.style.left = (r.left + r.width / 2) + 'px'; d.style.top = (r.top + r.height / 2) + 'px'; d.style.background = cols[i % 4];
+    d.style.setProperty('--dx', Math.cos(a) * dist + 'px'); d.style.setProperty('--dy', Math.sin(a) * dist + 'px'); document.body.appendChild(d); setTimeout(() => d.remove(), 800); } };
+$('#padd').addEventListener('click', e => { burst(e.currentTarget); });
 $('#padd').addEventListener('click', () => { const p = pState.list[pState.i]; addToCart(p.id, pState.col, pState.size); toast(`${p.name} added`); sfx.chime(84);
   if (pGnome) { pGnome.userData.hop = 1; } });
+let pSpin = 0, pVel = 0, pDrag = null;
+pcan.addEventListener('pointerdown', e => { if (!pview.classList.contains('m3d')) return; pDrag = e.clientX; pcan.setPointerCapture(e.pointerId); });
+pcan.addEventListener('pointermove', e => { if (pDrag === null) return; const d = (e.clientX - pDrag) * .012; pSpin += d; pVel = d; pDrag = e.clientX; });
+const endDrag = () => { pDrag = null; }; pcan.addEventListener('pointerup', endDrag); pcan.addEventListener('pointercancel', endDrag);
 const renderProduct = dt => {
   if (!pviewR || !pview.classList.contains('m3d')) return; const tt = t;
-  if (pGnome) { pGnome.userData.mx.update(dt); pGnome.userData.hop = Math.max(0, (pGnome.userData.hop || 0) - dt * 2); pGnome.position.y = Math.sin((pGnome.userData.hop || 0) * Math.PI) * .4; pGnome.rotation.y = .75 + Math.sin(tt * .5) * .15; }
-  if (pItem) { pItem.rotation.y = -.2 + Math.sin(tt * .45) * .32; const it = pItem.userData.item; if (it) it.rotation.z = Math.sin(tt * 1.3) * .025; }
+  if (pGnome) { pGnome.userData.mx.update(dt); pGnome.userData.hop = Math.max(0, (pGnome.userData.hop || 0) - dt * 2); pGnome.position.y = Math.sin((pGnome.userData.hop || 0) * Math.PI) * .4; pGnome.rotation.y = (pGnome.userData.lower ? .35 : .75) + Math.sin(tt * .5) * .15; }
+  if (pDrag === null) { pSpin += pVel; pVel *= .92; }
+  if (pItem) { pItem.rotation.y = -.2 + pSpin + (pDrag === null && Math.abs(pVel) < .002 ? Math.sin(tt * .45) * .32 : 0); const it = pItem.userData.item; if (it) it.rotation.z = Math.sin(tt * 1.3) * .025; }
   pviewR.render(pScene, pCam);
 };
 
