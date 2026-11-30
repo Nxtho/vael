@@ -554,21 +554,29 @@ addSmoke([CHIM]);
 const lantern = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false}));
 lantern.position.copy(burLocal(-1.25 * BUR.k, 1.22 * BUR.k, BUR.cut + .75 * BUR.k)); lantern.scale.setScalar(1.6); scene.add(lantern);
 const villageGlass = []; const smokeSources = [];
-loadModel('village.json', gltf => {
+loadModel('village2.json', gltf => {
   toonify(gltf.scene, {line: 1.1});
-  const T = {}; gltf.scene.traverse(o => { if (/^(House_[A-D]|Well)$/.test(o.name)) T[o.name] = o; if (o.isMesh && /Glass/.test(o.material.name) && !villageGlass.includes(o.material)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; villageGlass.push(o.material); } });
-  const kinds = ['House_A', 'House_B', 'House_A', 'House_C', 'House_D', 'House_A', 'House_B', 'House_C', 'House_A', 'House_B', 'House_D', 'House_A', 'House_B', 'House_C'];
+  const T = {}; gltf.scene.traverse(o => { if (/^(Cottage_[A-D]|Well|Lantern|WashLine|Garden|Cart)$/.test(o.name)) T[o.name] = o;
+    if (o.isMesh && /^Glass/.test(o.material.name) && !villageGlass.includes(o.material)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; villageGlass.push(o.material); } });
+  const put = (k, x, z, face, sc = 1) => { const h = T[k].clone(true); h.position.set(x, groundY(x, z), z); h.rotation.set(0, face, 0); h.scale.setScalar(sc); scene.add(h); h.updateMatrixWorld(true); return h; };
+  const toPlaza = (x, z) => Math.atan2(VC.x - x, VC.z - z);
+  const kinds = ['Cottage_A', 'Cottage_B', 'Cottage_D', 'Cottage_C', 'Cottage_A', 'Cottage_B', 'Cottage_A', 'Cottage_C', 'Cottage_B', 'Cottage_D', 'Cottage_A', 'Cottage_B', 'Cottage_C', 'Cottage_A'];
   kinds.forEach((k, i) => {
-    const ring = i < 6 ? 6.5 : 12.5, a = (i < 6 ? i / 6 : (i - 6) / 8) * Math.PI * 2 + (i < 6 ? .3 : 0) + R(-.15, .15);
-    const x = VC.x + Math.cos(a) * ring, z = VC.z + Math.sin(a) * ring, h = T[k].clone(true);
-    h.position.set(T[k].position.x - T[k].position.x + x, groundY(x, z), z); h.rotation.set(0, Math.atan2(VC.x - x, VC.z - z), 0); h.scale.setScalar(R(1.15, 1.45));
-    scene.add(h);
-    if (k === 'House_A' && smokeSources.length < 4) { h.updateMatrixWorld(true); const c = h.getObjectByName('Chimney'); if (c) smokeSources.push(c.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .8, 0))); }
+    const inner = i < 6, ring = inner ? 7.2 : 13.5, a = (inner ? i / 6 : (i - 6) / 8) * Math.PI * 2 + (inner ? .3 : .1) + R(-.1, .1);
+    const x = VC.x + Math.cos(a) * ring, z = VC.z + Math.sin(a) * ring, face = toPlaza(x, z), h = put(k, x, z, face, R(1.1, 1.3));
+    if (smokeSources.length < 6) { const c = h.getObjectByName('Chimney'); if (c && k !== 'Cottage_C') smokeSources.push(c.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .4, 0))); }
+    if (inner && i % 2 === 0) { const gx = x + Math.cos(a + .55) * 2.6, gz = z + Math.sin(a + .55) * 2.6; put('Garden', gx, gz, face, 1.1); }
   });
-  const w = T.Well.clone(true); w.position.set(VC.x, 0, VC.z); w.scale.setScalar(1.3); scene.add(w);
+  put('Well', VC.x, VC.z, 0, 1.3);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .7, x = VC.x + Math.cos(a) * 10.3, z = VC.z + Math.sin(a) * 10.3; put('Lantern', x, z, toPlaza(x, z) + Math.PI / 2, 1.2); }
+  [[.95, 4.6], [3.9, 4.4]].forEach(([a, r]) => { const x = VC.x + Math.cos(a) * r, z = VC.z + Math.sin(a) * r; put('WashLine', x, z, toPlaza(x, z) + Math.PI / 2, 1.1); });
+  [[2.4, 5.2], [5.4, 5.6]].forEach(([a, r]) => { const x = VC.x + Math.cos(a) * r, z = VC.z + Math.sin(a) * r; put('Cart', x, z, a, 1); });
   const ringPts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; ringPts.push(new THREE.Vector3(VC.x + Math.cos(a) * 9.5, 0, VC.z + Math.sin(a) * 9.5)); }
-  ribbon(ringPts, 1.5, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(ringPts, 1.2, .04, offsetMat(toon(0xd9cfe6), -5));
+  ribbon(ringPts, 1.5, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(ringPts, 1.2, .04, offsetMat(toon(0xd8b07a), -5));
   addSmoke(smokeSources);
+  // picket fences around the outer ring, in gaps between houses
+  onKit(() => { const sp = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; if (i % 3 === 0) continue; sp.push([VC.x + Math.cos(a) * 17.5, 0, VC.z + Math.sin(a) * 17.5, a]); }
+    sp.forEach(([x, , z, a]) => { const parts = kitParts('Fence'); parts.forEach(p => { const m = new THREE.Mesh(p.geo, toon(p.color)); m.position.set(x, groundY(x, z), z); m.rotation.y = -a + Math.PI / 2; m.scale.setScalar(1.1); m.castShadow = true; scene.add(m); outline(m, 0, .9); }); }); });
 });
 loadModel('windmill.json', gltf => {
   const w = gltf.scene, x = 13, z = -25; w.position.set(x, groundY(x, z) - .2, z); w.rotation.y = .35; w.scale.setScalar(1.45);
