@@ -215,16 +215,27 @@ const leafCols = [0x4fa35b, 0x5fb65f, 0x44975a, 0x6cbf5c].map(c => new THREE.Col
 lolly.forEach((_, i) => crowns.setColorAt(i, leafCols[i % 4]));
 // pines
 const pineGeo = mergeGeometries([new THREE.ConeGeometry(.95, 1.5, 8).translate(0, 1.4, 0), new THREE.ConeGeometry(.75, 1.25, 8).translate(0, 2.15, 0), new THREE.ConeGeometry(.5, 1, 8).translate(0, 2.8, 0), new THREE.CylinderGeometry(.14, .17, .8, 6).translate(0, .4, 0)]);
-const pines = instanced(pineGeo, toon(0x2f8a5e, {wind: .015}), pickSpots(40, 16, 80), () => R(1.4, 2.6), .015, 1);
+// pines: scattered, plus two thick little forests
+const forest = (cx, cz, r, n) => { const o = []; for (let k = 0; k < n * 4 && o.length < n; k++) { const a = R(0, 6.283), d = Math.sqrt(R(0, r * r)), x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!blocked(x, z)) o.push([x, groundY(x, z), z]); } return o; };
+const pineSpots = [...pickSpots(70, 13, 90), ...forest(-30, -26, 13, 40), ...forest(34, -40, 12, 30), ...forest(-48, 6, 10, 20)];
+const pines = instanced(pineGeo, toon(0xffffff, {wind: .015}), pineSpots, () => R(1.3, 2.8), .015, 1);
+const pineCols = [0x2f8a5e, 0x27794f, 0x3a9a64, 0x2d8270].map(c => new THREE.Color(c));
+pineSpots.forEach((_, i) => pines.setColorAt(i, pineCols[i % 4]));
 
 /* ---------------- grass + flowers (instanced, swaying) ---------------- */
 const blade = (rx, rz, h) => new THREE.ConeGeometry(.05, h, 4).translate(0, h / 2, 0).rotateZ(rx).rotateX(rz);
 const tuftGeo = mergeGeometries([blade(.25, .05, .55), blade(-.2, -.1, .45), blade(.05, .3, .5), blade(-.05, -.32, .38)]);
-const grassSpots = []; { let g = 0; while (grassSpots.length < 1400 && g++ < 20000) { const a = R(0, 6.283), d = Math.sqrt(R(4, 1800)), x = Math.sin(a) * d, z = -Math.cos(a) * d; if (Math.hypot(x - 6, z - 6) < 3.4 || (z > 2.5 && Math.abs(x) < 8)) continue; grassSpots.push([x, groundY(x, z), z]); } }
-instanced(tuftGeo, toon(0x3f9a50, {wind: .5}), grassSpots, () => R(.8, 1.5), .5, .55, false);
+const grassSpots = [];
+const GN = narrowQ() ? 3600 : 6200;
+{ let g = 0; while (grassSpots.length < GN && g++ < GN * 12) {
+  const near = grassSpots.length < GN * .72, a = R(0, 6.283), d = near ? Math.sqrt(R(4, 900)) : Math.sqrt(R(900, 3200)), x = Math.sin(a) * d, z = -Math.cos(a) * d;
+  if (Math.hypot(x - 6, z - 6) < 3.4 || (z > 2.5 && Math.abs(x) < 8)) continue; grassSpots.push([x, groundY(x, z), z]); } }
+const grass = instanced(tuftGeo, toon(0xffffff, {wind: .5}), grassSpots, () => R(.75, 1.45), .5, .45, false);
+const gCols = [0x3f9a50, 0x4aa857, 0x358a48, 0x57b45c].map(c => new THREE.Color(c));
+grassSpots.forEach((_, i) => grass.setColorAt(i, gCols[i % 4]));
 const flowerGeo = mergeGeometries([new THREE.CylinderGeometry(.022, .022, .42, 4).translate(0, .21, 0), ...[0, 1, 2, 3, 4].map(k => new THREE.SphereGeometry(.07, 8, 6).translate(Math.cos(k * 1.2566) * .085, .46, Math.sin(k * 1.2566) * .085)), new THREE.SphereGeometry(.06, 8, 6).translate(0, .48, 0)]);
-const flowerSpots = grassSpots.filter(() => rnd() < .16);
-const flowers = instanced(flowerGeo, toon(0xffffff, {wind: .45}), flowerSpots, () => R(.9, 1.4), .45, .6, false);
+const flowerSpots = grassSpots.filter(() => rnd() < .09);
+const flowers = instanced(flowerGeo, toon(0xffffff, {wind: .45}), flowerSpots, () => R(.6, .95), .45, .6, false);
 const fCols = [0xff9fb0, 0xffe08a, 0xffffff, 0xc9a7ff].map(c => new THREE.Color(c));
 flowerSpots.forEach((_, i) => flowers.setColorAt(i, fCols[i % 4]));
 // rocks
@@ -371,6 +382,21 @@ loader.load('bird.json', gltf => {
 loader.load('windmill.json', gltf => {
   const w = gltf.scene, x = 13, z = -22; w.position.set(x, groundY(x, z) - .2, z); w.rotation.y = .35; w.scale.setScalar(1.45);
   toonify(w); scene.add(w); playAll(w, gltf.animations, .8);
+});
+const gnomes = [];
+const GNOME_COLS = [[0x4f86f7, 0xe2475b], [0x3fbf7f, 0xe2475b], [0xf2a33a, 0x4f86f7], [0x9b6cf0, 0xe2475b], [0xe2475b, 0x3fbf7f], [0x4f86f7, 0xf6c445], [0x36c2c9, 0xd9606f], [0xf07fae, 0x7a4bd1], [0x6fae3a, 0xe2475b]];
+const inPond = (x, z) => Math.hypot((x - 6) / 1.25, z - 6) < 3.9;
+const wander = () => { for (let k = 0; k < 30; k++) { const x = R(-13, 13), z = -R(.6, 13); if (!inPond(x, z) && Math.hypot(x, z) > 1.5) return [x, z]; } return [0, -4]; };
+loader.load('gnome.json', gltf => {
+  toonify(gltf.scene, {line: .8});
+  GNOME_COLS.forEach(([tunic, hat], i) => {
+    const g = gltf.scene.clone(true);
+    g.traverse(o => { if (o.isMesh && /Tunic|Hat/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(/Tunic/.test(o.material.name) ? tunic : hat); } });
+    g.scale.setScalar(R(.62, .8)); scene.add(g);
+    const [x, z] = wander(), mx = playAll(g, gltf.animations, 1.5, R(0, 1));
+    const gn = {o: g, mx, x, z, tx: 0, tz: 0, yaw: R(0, 6), speed: R(1.3, 2.1), hop: 0, chase: i % 3 === 2 ? i - 1 : -1};
+    [gn.tx, gn.tz] = wander(); gnomes.push(gn);
+  });
 });
 loader.load('flag.json', gltf => {
   const f = gltf.scene, x = 6.5, z = -6.5; f.position.set(x, groundY(x, z) - .1, z); f.rotation.y = -.5; f.scale.setScalar(.9);
@@ -533,6 +559,19 @@ const frame = time => {
     b.o.position.set(cx + nx * b.dx, fl.c[1] + Math.sin(t * .9 + b.ph) * .8 + b.dy + Math.sin(a * 2) * 1.5, cz + nz * b.dx);
     b.o.lookAt(tmp2.set(b.o.position.x + tx, b.o.position.y + Math.cos(t * .9 + b.ph) * .1, b.o.position.z + tz));
     b.o.rotateZ(-Math.sign(fl.w) * .35);
+  }
+  // gnomes run between waypoints; a few chase a friend
+  for (const g of gnomes) {
+    if (g.chase >= 0 && gnomes[g.chase]) { const L = gnomes[g.chase]; g.tx = L.x - Math.sin(L.yaw) * 1.1; g.tz = L.z - Math.cos(L.yaw) * 1.1; }
+    let dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz);
+    if (d < .4 && g.chase < 0) { [g.tx, g.tz] = wander(); if (Math.random() < .5) g.hop = 1; dx = g.tx - g.x; dz = g.tz - g.z; d = Math.hypot(dx, dz); }
+    const sp = (reduce ? .4 : 1) * g.speed * (g.chase >= 0 ? Math.min(1.25, d / 1.2) : 1);
+    const want = Math.atan2(dx, dz); let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
+    const step = Math.min(d, sp * dt); g.x += Math.sin(g.yaw) * step; g.z += Math.cos(g.yaw) * step;
+    if (inPond(g.x, g.z)) { g.x -= Math.sin(g.yaw) * step * 2; g.z -= Math.cos(g.yaw) * step * 2; [g.tx, g.tz] = wander(); }
+    g.hop = Math.max(0, g.hop - dt * 1.8);
+    g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw;
+    g.mx.timeScale = Math.max(.25, step / Math.max(dt, 1e-3) / 1.6);
   }
   // clouds drift
   for (const c of clouds) { c.position.x += c.userData.v * dt * 1.2; if (c.position.x > 260) c.position.x = -260; }
