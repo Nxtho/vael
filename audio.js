@@ -218,7 +218,7 @@ function setOn(v) {
   if (v && !ctx) init();
   on = v; if (!ctx) return;
   if (v) { ctx.resume(); nextBar = Math.max(nextBar, ctx.currentTime + .1); }
-  master.gain.setTargetAtTime(v ? .45 : 0, ctx.currentTime, .25);
+  master.gain.setTargetAtTime(v ? .225 : 0, ctx.currentTime, .25);
   if (!v) setTimeout(() => { if (!on) ctx.suspend(); }, 900);
 }
 export const sfx = {setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish};
