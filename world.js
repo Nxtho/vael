@@ -167,16 +167,46 @@ const addHill = (x, z, rx, ry, rz, color, sh = true) => {
   m.receiveShadow = true; m.castShadow = sh; scene.add(m); outline(m, 0, 1.15);
   hills.push({x, z, rx, ry, rz}); return m;
 };
-const groundY = (x, z) => { let y = 0; for (const h of hills) { const q = 1 - ((x - h.x) / h.rx) ** 2 - ((z - h.z) / h.rz) ** 2; if (q > 0) y = Math.max(y, h.ry * Math.sqrt(q)); } return y; };
-addHill(0, 0, 11, 1.1, 11, 0x6dba62);
+const groundY = (x, z) => { let y = 0; for (const h of hills) { if (h.cut !== undefined && (x - h.x) * h.s + (z - h.z) * h.c > h.cut) continue; const q = 1 - ((x - h.x) / h.rx) ** 2 - ((z - h.z) / h.rz) ** 2; if (q > 0) y = Math.max(y, h.ry * Math.sqrt(q)); } return y; };
+// the river runs down from the mountains, through the pond, and away to the right
+const curveOf = pts => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+const POND = new THREE.Vector3(-2.3, 0, -8.6);
+const riverIn = curveOf([[-95, -80], [-58, -52], [-36, -33], [-22, -20], [-13, -12.5], [-8.5, -9.6], [-5.6, -8.7]]);
+const riverOut = curveOf([[1.2, -8.2], [4.6, -6.9], [8.2, -4.1], [12.4, .6], [19, 7.5], [36, 17], [80, 30]]);
+const riverPts = [...riverIn.getSpacedPoints(360), ...riverOut.getSpacedPoints(200)];
+const distTo = (pts, x, z) => { let d = 1e9; for (let i = 0; i < pts.length; i += 2) { const p = pts[i], e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) d = e; } return Math.sqrt(d); };
+const riverDist = (x, z) => distTo(riverPts, x, z);
+// the gnomes' burrow: a hill to the right, its flat front turned to face the valley
+const BUR = {x: 6.8, z: -16.2, rx: 7, ry: 4.25, rz: 7, cut: 4.05, yaw: -.3, k: 1.25};
+BUR.s = Math.sin(BUR.yaw); BUR.c = Math.cos(BUR.yaw);
+const burLocal = (lx, ly, lz) => new THREE.Vector3(BUR.x + lx * BUR.c + lz * BUR.s, ly, BUR.z - lx * BUR.s + lz * BUR.c);
+const burLZ = (x, z) => (x - BUR.x) * BUR.s + (z - BUR.z) * BUR.c;
+const DOOR = burLocal(0, 0, BUR.cut + .75 * BUR.k);
+const BRIDGE_U = .14, BRIDGE = riverOut.getPointAt(BRIDGE_U);
+const pathCurve = curveOf([[DOOR.x, DOOR.z], [burLocal(0, 0, BUR.cut + 2.6).x, burLocal(0, 0, BUR.cut + 2.6).z], [BRIDGE.x + 1.6, BRIDGE.z - 1.7], [BRIDGE.x, BRIDGE.z], [BRIDGE.x - 1.5, BRIDGE.z + 1.6], [2.2, -3.6], [1.2, -2.6]]);
+const pathPts = pathCurve.getSpacedPoints(120);
+const pathDist = (x, z) => distTo(pathPts, x, z);
+const nearBurrow = (x, z) => Math.hypot(x - BUR.x, z - BUR.z) < 7.8;
+addHill(0, 0, 7.6, 1.1, 7.6, 0x6dba62);
+// the gnomes' hill: a dome with its front sliced off flat so the burrow door can sit in it
+{
+  const B = BUR;
+  const g = new THREE.SphereGeometry(1, 56, 22, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getZ(i) * B.rz > B.cut) p.setZ(i, B.cut / B.rz);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, toon(0x67b45f)); m.scale.set(B.rx, B.ry, B.rz); m.position.set(B.x, 0, B.z); m.rotation.y = B.yaw;
+  m.receiveShadow = m.castShadow = true; scene.add(m); outline(m, 0, 1.15); hills.push(B);
+}
 const PATH_CLEAR = (x, z) => z > 0 && Math.abs(x) < 16;         // keep the camera corridor open
 for (let i = 0; i < 26; i++) {
   const a = R(0, 6.283), d = R(19, 52), x = Math.sin(a) * d, z = -Math.cos(a) * d;
   if (PATH_CLEAR(x, z) || (z > 0 && d < 30)) continue;
+  const rx0 = R(9, 17); if (riverDist(x, z) < rx0 + 3) continue;
   addHill(x, z, R(9, 17), R(2.2, 6.5), R(8, 14), HILLC[i % 4]);
 }
 for (let i = 0; i < 22; i++) {
   const a = R(-1.9, 1.9) + (i % 5 === 0 ? Math.PI : 0), d = R(70, 130);
+  if (riverDist(Math.sin(a) * d, -Math.cos(a) * d) < 30) continue;
   addHill(Math.sin(a) * d, -Math.cos(a) * d, R(20, 36), R(7, 15), R(14, 24), i % 2 ? 0x86c486 : 0x7cbd80, false);
 }
 
@@ -191,7 +221,7 @@ for (let i = 0; i < 13; i++) {
 }
 
 /* ---------------- trees (instanced, swaying) ---------------- */
-const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x, z) < 7 || Math.hypot(x - 6, z - 6) < 4.5 || Math.hypot(x - 13, z + 22) < 6 || Math.hypot(x - 19, z + 15) < 5;
+const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x, z) < 7 || riverDist(x, z) < 2.8 || pathDist(x, z) < 1.3 || nearBurrow(x, z) || Math.hypot(x - POND.x, z - POND.z) < 5 || Math.hypot(x - 13, z + 25) < 6 || Math.hypot(x - 23, z + 22) < 5;
 const pickSpots = (n, rMin, rMax, extra = () => false) => {
   const out = []; let guard = 0;
   while (out.length < n && guard++ < n * 40) {
@@ -241,7 +271,7 @@ const grassSpots = [];
 const GN = narrowQ() ? 6500 : 13000;
 { let g = 0; while (grassSpots.length < GN && g++ < GN * 12) {
   const near = grassSpots.length < GN * .72, a = R(0, 6.283), d = near ? Math.sqrt(R(4, 900)) : Math.sqrt(R(900, 3200)), x = Math.sin(a) * d, z = -Math.cos(a) * d;
-  if (Math.hypot(x - 6, z - 6) < 3.4 || (z > 2.5 && Math.abs(x) < 8)) continue; grassSpots.push([x, groundY(x, z), z]); } }
+  if (Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.7 || (z > 7.5 && Math.abs(x) < 8) || riverDist(x, z) < 1.75 || pathDist(x, z) < .8 || Math.hypot(x - DOOR.x, z - DOOR.z) < 2.2) continue; grassSpots.push([x, groundY(x, z), z]); } }
 const grass = instanced(tuftGeo, toon(0xffffff, {wind: 1.1}), grassSpots, () => R(.8, 1.5), 1.1, .4, false);
 const gCols = [0x3f9a50, 0x4aa857, 0x358a48, 0x57b45c].map(c => new THREE.Color(c));
 grassSpots.forEach((_, i) => grass.setColorAt(i, gCols[i % 4]));
@@ -253,11 +283,67 @@ const [, petals6] = multiInstanced([[stemGeo, toon(0x3f9a50, {wind: .9}), 0], [p
 const fCols = [0xffffff, 0xff9fb0, 0xffffff, 0xc9a7ff, 0xffe08a, 0x9fd8ff].map(c => new THREE.Color(c));
 flowerSpots.forEach((_, i) => petals6.setColorAt(i, fCols[i % fCols.length]));
 // rocks
+/* ---------------- river: sandy banks, ink edge, flowing toon water ---------------- */
+const ribbon = (pts, width, lift, mat) => {
+  const pos = [], uv = [], idx = []; let dist = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
+    const tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
+    if (i) dist += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+    for (const s of [-1, 1]) { const x = p.x + nx * width / 2 * s, z = p.z + nz * width / 2 * s; pos.push(x, Math.max(groundY(x, z), groundY(p.x, p.z)) + lift, z); uv.push((s + 1) / 2, dist); }
+    if (i < pts.length - 1) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
+};
+const offsetMat = (m, f) => { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = f; return m; };
+const riverU = {uTime: U.uTime, uLight: {value: 1}};
+const riverMat = offsetMat(new THREE.ShaderMaterial({uniforms: riverU, fog: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform float uTime, uLight; varying vec2 vUv;
+    void main(){
+      float cen = 1. - abs(vUv.x - .5) * 2.;
+      vec3 c = mix(vec3(.42, .82, .9), vec3(.17, .55, .75), smoothstep(.05, .75, cen));
+      float f1 = fract(vUv.y * .32 - uTime * .55 + sin(vUv.x * 7. + vUv.y * .7) * .09);
+      float f2 = fract(vUv.y * .21 - uTime * .38 + .5 + cos(vUv.x * 5. - vUv.y * .5) * .1);
+      c = mix(c, vec3(.86, .97, 1.), (step(.9, f1) + step(.93, f2) * .7) * smoothstep(.12, .45, cen) * .7);
+      float foam = smoothstep(.32, .0, cen) * (.55 + .45 * sin(vUv.y * 2.6 + uTime * 3.));
+      c = mix(c, vec3(1.), clamp(foam, 0., 1.) * .9);
+      gl_FragColor = vec4(c * uLight, 1.);
+      #include <colorspace_fragment>
+    }`}), -6);
+const riverParts = [riverIn.getSpacedPoints(360), riverOut.getSpacedPoints(200)];
+for (const pts of riverParts) {
+  ribbon(pts, 3.9, .02, offsetMat(toon(0xe9d6a3), -2));
+  ribbon(pts, 2.85, .035, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -4));
+  ribbon(pts, 2.45, .05, riverMat);
+}
+// dirt path from the burrow to the sword hill
+{ const pa = pathPts.filter(p => p.distanceTo(BRIDGE) > 2.3), cut = pathPts.findIndex(p => p.distanceTo(BRIDGE) <= 2.3);
+  const segs = [pathPts.slice(0, cut).filter(p => p.distanceTo(BRIDGE) > 2.3), pathPts.slice(cut).filter(p => p.distanceTo(BRIDGE) > 2.3)];
+  for (const sg of segs) if (sg.length > 2) { ribbon(sg, 1.25, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sg, 1.0, .04, offsetMat(toon(0xd8b07a), -5)); } }
+
+/* ---------------- bushes and toadstools ---------------- */
+const bushGeo = mergeGeometries([new THREE.SphereGeometry(.7, 16, 12).translate(0, .5, 0), new THREE.SphereGeometry(.55, 14, 10).translate(.6, .38, .1), new THREE.SphereGeometry(.5, 14, 10).translate(-.55, .35, -.1), new THREE.SphereGeometry(.42, 12, 10).translate(.1, .9, .2)]);
+const bushSpots = [...pickSpots(40, 8, 55), ...riverPts.filter((_, i) => i % 17 === 5).map(p => { const a = R(0, 6.28); return [p.x + Math.cos(a) * 3.4, 0, p.z + Math.sin(a) * 3.4]; }).filter(([x, , z]) => !blocked(x, z)).map(([x, , z]) => [x, groundY(x, z), z])];
+const bushes = instanced(bushGeo, toon(0xffffff, {wind: .02}), bushSpots, () => R(.8, 1.5), .02, 1);
+const bCols = [0x4fa35b, 0x5cb85e, 0x3f9255, 0x6cbf5c].map(c => new THREE.Color(c));
+bushSpots.forEach((_, i) => bushes.setColorAt(i, bCols[i % 4]));
+const toadSpots = [];
+for (let k = 0; k < 400 && toadSpots.length < 34; k++) {
+  const near = toadSpots.length < 14, a = R(0, 6.28), d = near ? R(1.5, 4.5) : R(9, 40), x = (near ? DOOR.x : 0) + Math.cos(a) * d, z = (near ? DOOR.z + 1.5 : 0) + Math.sin(a) * d;
+  if (riverDist(x, z) < 2.2 || pathDist(x, z) < .9 || Math.hypot(x - DOOR.x, z - DOOR.z) < 1.6 || (z > 7.5 && Math.abs(x) < 8) || (nearBurrow(x, z) && burLZ(x, z) < BUR.cut + .2) || Math.hypot((x - POND.x) / 1.25, z - POND.z) < 4.2) continue;
+  toadSpots.push([x, groundY(x, z), z]);
+}
+const capGeo = new THREE.SphereGeometry(.24, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .75, 1).translate(0, .3, 0);
+const dotGeo = mergeGeometries([0, 1, 2, 3, 4].map(k => new THREE.SphereGeometry(.045, 8, 6).translate(Math.cos(k * 1.3) * .14, .44 - (k % 2) * .03, Math.sin(k * 1.3) * .14)));
+multiInstanced([[new THREE.CylinderGeometry(.07, .09, .32, 10).translate(0, .16, 0), toon(0xfff3dc), .6], [capGeo, toon(0xe2475b), .7], [dotGeo, toon(0xffffff), 0]], toadSpots, () => R(.8, 1.5), 0);
+
 const rocks = pickSpots(16, 8, 50);
 instanced(new THREE.DodecahedronGeometry(.7, 0).scale(1.2, .7, 1), toon(0xa49fc0), rocks, () => R(.6, 1.6), 0, 1);
 
 /* ---------------- pond with ripples and lily pads ---------------- */
-const pond = new THREE.Group(); pond.position.set(6, groundY(6, 6) + .03, 6); scene.add(pond);
+const pond = new THREE.Group(); pond.position.set(POND.x, groundY(POND.x, POND.z) + .03, POND.z); scene.add(pond);
 const pondShape = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283, r = 3.1 + Math.sin(a * 3) * .25 + Math.cos(a * 2) * .2; const x = Math.cos(a) * r * 1.25, y = Math.sin(a) * r; i ? pondShape.lineTo(x, y) : pondShape.moveTo(x, y); }
 const pondInk = new THREE.Mesh(new THREE.ShapeGeometry(pondShape).rotateX(-Math.PI / 2).scale(1.06, 1, 1.07), new THREE.MeshBasicMaterial({color: 0x2b1d3a}));
 const waterU = {uTime: U.uTime, uLight: {value: 1}};
@@ -282,7 +368,7 @@ for (let i = 0; i < 4; i++) { const lp = new THREE.Mesh(new THREE.CircleGeometry
 
 /* ---------------- little house ---------------- */
 {
-  const hx = 19, hz = -15, hy = groundY(hx, hz), g = new THREE.Group(); g.position.set(hx, hy - .1, hz); g.rotation.y = .5;
+  const hx = 23, hz = -22, hy = groundY(hx, hz), g = new THREE.Group(); g.position.set(hx, hy - .1, hz); g.rotation.y = .5;
   const add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, toon(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); outline(m); return m; };
   add(new THREE.BoxGeometry(2.6, 2, 2.2), 0xf2c9a0, 0, 1, 0);
   add(new THREE.ConeGeometry(2.2, 1.6, 4).rotateY(Math.PI / 4), 0xd9606f, 0, 2.8, 0);
@@ -296,17 +382,22 @@ for (let i = 0; i < 4; i++) { const lp = new THREE.Mesh(new THREE.CircleGeometry
 const clouds = [];
 const cloudMat = new THREE.MeshToonMaterial({gradientMap: grad, vertexColors: true, fog: false});
 const makeCloud = () => {
-  const parts = [], n = 4 + Math.floor(R(0, 4));
-  for (let i = 0; i < n; i++) { const r = R(2.2, 4.2); parts.push(new THREE.SphereGeometry(r, 20, 14).scale(1.25, .8, 1).translate(i * 3.4 - n * 1.7 + R(-.6, .6), R(-.4, 1.4) + (i > 0 && i < n - 1 ? 1.4 : 0), R(-1.4, 1.4))); }
+  const parts = [], n = 5 + Math.floor(R(0, 3)), w = n * 2.6;
+  const puff = (x, y, z, r, sy = 1) => parts.push(new THREE.SphereGeometry(r, 26, 18).scale(1, sy, 1).translate(x, y, z));
+  for (let i = 0; i < n; i++) puff(i * 2.6 - w / 2 + R(-.4, .4), 0, R(-1, 1), R(2.2, 3.2), .72);                 // flat-ish base
+  for (let i = 0; i < n - 2; i++) puff((i + 1) * 2.6 - w / 2 + R(-.6, .6), R(1.6, 2.4), R(-.8, .8), R(2.4, 3.4));  // middle tier
+  for (let i = 0; i < Math.max(1, n - 4); i++) puff(R(-w / 5, w / 5), R(3.4, 4.2), R(-.5, .5), R(2, 2.8));           // top
+  for (let i = 0; i < 5; i++) puff(R(-w / 2, w / 2), R(.4, 2.2), (rnd() < .5 ? -1 : 1) * R(1.6, 2.4), R(1.1, 1.7));  // little bumps
   let g = mergeGeometries(parts); const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
-  const lav = new THREE.Color(0xb3b0e2), cream = new THREE.Color(0xfff1c9), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) { c.copy(lav).lerp(cream, THREE.MathUtils.smoothstep(-pos.getY(i), -.2, 1.2)); col.set([c.r, c.g, c.b], i * 3); }
+  const lav = new THREE.Color(0xb9b5e8), mid = new THREE.Color(0xd9d4f6), cream = new THREE.Color(0xfff1c9), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i);
+    c.copy(cream).lerp(mid, THREE.MathUtils.smoothstep(y, -1.4, .2)).lerp(lav, THREE.MathUtils.smoothstep(y, 1.2, 4.5)); col.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.Mesh(g, cloudMat); outline(m, 0, 2.2); return m;
 };
-for (let i = 0; i < 14; i++) {
+for (let i = 0; i < 16; i++) {
   const c = makeCloud(), a = R(-1.5, 1.5) + (i % 5 === 0 ? Math.PI : 0), d = R(140, 260);
-  c.position.set(Math.sin(a) * d, R(55, 95), -Math.cos(a) * d); c.scale.setScalar(R(1.4, 2.4));
+  c.position.set(Math.sin(a) * d, R(50, 90), -Math.cos(a) * d); c.scale.setScalar(R(1.2, 2.0));
   c.userData.v = R(.6, 1.6); scene.add(c); clouds.push(c);
 }
 
@@ -416,31 +507,52 @@ loadModel('sword.json', gltf => {
 // Blender-animated props
 const playAll = (obj, clips, speed = 1, offset = 0) => { const mx = new THREE.AnimationMixer(obj); clips.forEach(c => { const a = mx.clipAction(c); a.timeScale = speed; a.play(); a.time = offset * c.duration; }); mixers.push(mx); return mx; };
 const birds = [];
-loadModel('bird.json', gltf => {
-  toonify(gltf.scene, {shadows: false, line: .9});
-  const flocks = [
-    {c: [-6, 12, -20], r: 26, w: .16, n: 4},
-    {c: [10, 16, -40], r: 34, w: -.11, n: 3},
-    {c: [0, 8.5, -4], r: 14, w: .2, n: 3},
-    {c: [-30, 20, -70], r: 40, w: .08, n: 3}
-  ];
-  flocks.forEach((f, fi) => {
-    const a0 = R(0, 6.28);
+const flock = (file, flocks, scale, speed, line = .9) => loadModel(file, gltf => {
+  toonify(gltf.scene, {shadows: false, line});
+  flocks.forEach(f => { const a0 = R(0, 6.28);
     for (let i = 0; i < f.n; i++) {
-      const b = gltf.scene.clone(true); b.scale.setScalar(R(.8, 1.1)); scene.add(b);
-      playAll(b, gltf.animations, R(1.2, 1.7), R(0, 1));
-      birds.push({o: b, f, a: a0 - i * .09 * Math.sign(f.w), dx: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.6, dy: R(-.5, .5), ph: R(0, 6)});
-    }
-  });
+      const b = gltf.scene.clone(true); b.scale.setScalar(R(...scale)); scene.add(b); playAll(b, gltf.animations, R(...speed), R(0, 1));
+      birds.push({o: b, f, a: a0 - i * .09 * Math.sign(f.w), dx: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (f.gap || 1.6), dy: R(-.5, .5), ph: R(0, 6)});
+    } });
 });
+flock('bird.json', [{c: [-6, 12, -20], r: 26, w: .16, n: 3}, {c: [-30, 20, -70], r: 40, w: .08, n: 3}], [.8, 1.1], [1.2, 1.7]);
+flock('robin.json', [{c: [0, 8.5, -4], r: 14, w: .2, n: 3}, {c: [18, 11, -30], r: 18, w: -.14, n: 2}], [.85, 1.05], [1.3, 1.8]);
+flock('finch.json', [{c: [-4, 6.5, -8], r: 9, w: -.32, n: 5, gap: 1.1}, {c: [12, 9, -18], r: 11, w: .28, n: 4, gap: 1.1}], [.9, 1.1], [1.8, 2.4], .7);
+flock('gull.json', [{c: [-20, 24, -30], r: 42, w: .07, n: 3, gap: 3}, {c: [30, 28, -10], r: 36, w: -.06, n: 2, gap: 3}], [1.1, 1.3], [.6, .8], 1);
+let burrowGlass = [];
+loadModel('burrow.json', gltf => {
+  const b = gltf.scene; b.position.copy(burLocal(0, 0, BUR.cut - .05)); b.rotation.y = BUR.yaw; b.scale.setScalar(BUR.k); toonify(b); scene.add(b);
+  b.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; burrowGlass.push(o.material); } });
+});
+loadModel('bridge.json', gltf => {
+  const p = BRIDGE, tg = riverOut.getTangentAt(BRIDGE_U), nx = -tg.z, nz = tg.x;
+  const b = gltf.scene; b.position.set(p.x, groundY(p.x, p.z) + .02, p.z); b.rotation.y = Math.atan2(-nz, nx); toonify(b); scene.add(b);
+  bridgeAt.set(p.x, 0, p.z);
+});
+const bridgeAt = new THREE.Vector3(1e3, 0, 1e3);
+const ducks = [];
+loadModel('duck.json', gltf => {
+  toonify(gltf.scene, {line: .8});
+  for (let i = 0; i < 6; i++) {
+    const d = gltf.scene.clone(true); d.scale.setScalar(R(.9, 1.1)); scene.add(d); playAll(d, gltf.animations, R(.8, 1.1), R(0, 1));
+    ducks.push(i < 3 ? {o: d, pond: true, a: R(0, 6), r: R(1.1, 2.1), w: R(.12, .22) * (i % 2 ? 1 : -1)} : {o: d, pond: false, u: R(.62, .96), du: R(.003, .006) * (i % 2 ? 1 : -1), off: R(-.5, .5)});
+  }
+});
+// chimney smoke
+const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = '#f4f0fb'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(43,29,58,.55)'; g.stroke(); return new THREE.CanvasTexture(c); })();
+const CHIM = burLocal(1.1 * BUR.k, 4.0 * BUR.k, BUR.cut - 1.55 * BUR.k), smoke = [];
+for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false})); s.userData.t = i / 9; scene.add(s); smoke.push(s); }
+const lantern = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false}));
+lantern.position.copy(burLocal(-1.25 * BUR.k, 1.22 * BUR.k, BUR.cut + .75 * BUR.k)); lantern.scale.setScalar(1.6); scene.add(lantern);
 loadModel('windmill.json', gltf => {
-  const w = gltf.scene, x = 13, z = -22; w.position.set(x, groundY(x, z) - .2, z); w.rotation.y = .35; w.scale.setScalar(1.45);
+  const w = gltf.scene, x = 13, z = -25; w.position.set(x, groundY(x, z) - .2, z); w.rotation.y = .35; w.scale.setScalar(1.45);
   toonify(w); scene.add(w); playAll(w, gltf.animations, .8);
 });
 const gnomes = [];
 const GNOME_COLS = [[0x4f86f7, 0xe2475b], [0x3fbf7f, 0xe2475b], [0xf2a33a, 0x4f86f7], [0x9b6cf0, 0xe2475b], [0xe2475b, 0x3fbf7f], [0x4f86f7, 0xf6c445], [0x36c2c9, 0xd9606f], [0xf07fae, 0x7a4bd1], [0x6fae3a, 0xe2475b]];
-const inPond = (x, z) => Math.hypot((x - 6) / 1.25, z - 6) < 3.9;
-const wander = () => { for (let k = 0; k < 30; k++) { const x = R(-13, 13), z = -R(.6, 13); if (!inPond(x, z) && Math.hypot(x, z) > 1.5) return [x, z]; } return [0, -4]; };
+const inPond = (x, z) => Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.9;
+const wet = (x, z) => inPond(x, z) || (riverDist(x, z) < 1.5 && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > 1.6);
+const wander = () => { for (let k = 0; k < 40; k++) { const x = R(-13, 14), z = -R(.6, 14); if (!wet(x, z) && !nearBurrow(x, z) && riverDist(x, z) > 2 && Math.hypot(x, z) > 1.5) return [x, z]; } return [2, -5]; };
 const bees = [], flies = [];
 const nearFlowers = flowerSpots.filter(([x, , z]) => Math.hypot(x, z) < 14 && z < 1);
 const pickFlower = () => nearFlowers.length ? nearFlowers[Math.floor(Math.random() * nearFlowers.length)] : [R(-6, 6), 0, R(-6, 2)];
@@ -467,14 +579,15 @@ loadModel('gnome.json', gltf => {
   GNOME_COLS.forEach(([tunic, hat], i) => {
     const g = gltf.scene.clone(true);
     g.traverse(o => { if (o.isMesh && /Tunic|Hat/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(/Tunic/.test(o.material.name) ? tunic : hat); } });
-    g.scale.setScalar(R(.62, .8)); scene.add(g);
-    const [x, z] = wander(), mx = playAll(g, gltf.animations, 1.5, R(0, 1));
-    const gn = {o: g, mx, x, z, tx: 0, tz: 0, yaw: R(0, 6), speed: R(1.3, 2.1), hop: 0, look: 0, chase: i % 3 === 2 ? i - 1 : -1};
-    [gn.tx, gn.tz] = wander(); gnomes.push(gn);
+    g.scale.setScalar(R(.62, .8)); scene.add(g); g.visible = false;
+    const mx = playAll(g, gltf.animations, 1.5, R(0, 1)), meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); });
+    const gn = {o: g, mx, meshes, x: DOOR.x, z: DOOR.z, tx: 0, tz: 0, yaw: 0, speed: R(1.3, 2.1), hop: 0, look: 0, spinT: 0,
+      chase: i % 3 === 2 ? i - 1 : -1, state: 'inside', timer: 2.4 + i * .9, home: R(25, 60)};
+    gnomes.push(gn);
   });
 });
 loadModel('flag.json', gltf => {
-  const f = gltf.scene, x = 6.5, z = -6.5; f.position.set(x, groundY(x, z) - .1, z); f.rotation.y = -.5; f.scale.setScalar(.9);
+  const fp = burLocal(4.2, 0, BUR.cut + 1.2), f = gltf.scene, x = fp.x, z = fp.z; f.position.set(x, groundY(x, z) - .1, z); f.rotation.y = -.5; f.scale.setScalar(.9);
   toonify(f, {line: .8}); scene.add(f); playAll(f, gltf.animations, 1.3);
 });
 
@@ -486,7 +599,16 @@ $('#poke').addEventListener('click', poke);
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(-9, -9);
 let hoverGem = false, mx = 0, my = 0;
 addEventListener('pointermove', e => { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mx = ptr.x; my = ptr.y; });
-addEventListener('click', e => { if (!hoverGem || e.target.closest('a,button,input,.card')) return; poke(); });
+const SAYS = ['Oi!', 'Hehe!', 'Not the hat!', 'Wheee!', 'Hullo!', 'Busy, busy!', 'Mind the beard!', 'Hup!', 'Tee hee', 'Who goes there?', 'I was here first', 'Ooh, sparkly'];
+const bubble = $('#gbub'); let bubbleG = null, bubbleT = 0, hoverGnome = null;
+const gnomeAt = () => { ray.setFromCamera(ptr, camera); let best = null, bd = 1e9; for (const g of gnomes) { if (!g.o.visible) continue; const h = ray.intersectObjects(g.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = g; } } return best; };
+addEventListener('click', e => {
+  if (e.target.closest('a,button,input,.card,nav')) return;
+  const g = gnomeAt();
+  if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
+    g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
+  if (hoverGem) poke();
+});
 
 /* ---------------- engraving ---------------- */
 const input = $('#ename'), count = $('#ecount');
@@ -646,7 +768,7 @@ if (matchMedia('(pointer: fine)').matches && !reduce) {
 
 /* ---------------- loop ---------------- */
 const k0 = keyFor(0, narrowQ()); const cur = {p: new THREE.Vector3(...k0.p), t: new THREE.Vector3(...k0.t), tilt: k0.tilt, spin: 0};
-let lastSpin = 0, lastIdx = -1, perfT = 0, perfN = 0, perfGood = 0, windTime = 0, t = 0, sparkT = 0, glintT = 0, introT = -1, lastF = 0, wind = 1;
+let lastQuack = 0, lastSpin = 0, lastIdx = -1, perfT = 0, perfN = 0, perfGood = 0, windTime = 0, t = 0, sparkT = 0, glintT = 0, introT = -1, lastF = 0, wind = 1;
 const clock = new THREE.Clock();
 const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); finishPass.uniforms.uAspect.value = innerWidth / innerHeight; U.uRes.value.set(innerWidth * DPR, innerHeight * DPR); measure(); };
 addEventListener('resize', resize); addEventListener('load', measure); resize(); document.fonts.ready.then(measure);
@@ -729,20 +851,44 @@ const frame = time => {
     b.o.position.set(b.x, groundY(b.x, b.z) + 1.3 + Math.sin(t * 1.7 + b.ph) * .5, b.z);
     tmp2.copy(b.o.position).sub(b.prev); if (tmp2.lengthSq() > 1e-7) b.o.lookAt(tmp2.multiplyScalar(5).add(b.o.position));
   }
-  // gnomes run between waypoints; a few chase a friend
+  // gnomes: come out of the burrow, wander, chase, go home for a bit, come back out
   for (const g of gnomes) {
-    if (g.chase >= 0 && gnomes[g.chase]) { const L = gnomes[g.chase]; g.tx = L.x - Math.sin(L.yaw) * 1.1; g.tz = L.z - Math.cos(L.yaw) * 1.1; }
+    if (g.state === 'inside') { g.timer -= dt; if (g.timer < 0 && loaded) { const ex = burLocal(R(-1.2, 1.2), 0, BUR.cut + 3.6); g.state = 'out'; g.o.visible = true; g.x = DOOR.x; g.z = DOOR.z; g.yaw = BUR.yaw; g.tx = ex.x; g.tz = ex.z; g.hop = 1; g.exiting = .9; g.home = R(25, 60); } continue; }
+    g.home -= dt; g.exiting = Math.max(0, (g.exiting || 0) - dt);
+    if (g.state === 'out' && g.home < 0 && g.look <= 0) { g.state = 'going'; g.tx = DOOR.x; g.tz = DOOR.z; }
+    const L = g.chase >= 0 ? gnomes[g.chase] : null;
+    if (g.state === 'out' && L && L.state === 'out' && !g.exiting) { g.tx = L.x - Math.sin(L.yaw) * 1.1; g.tz = L.z - Math.cos(L.yaw) * 1.1; }
     let dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz);
-    if (d < .4 && g.chase < 0) { [g.tx, g.tz] = wander(); if (Math.random() < .5) { g.hop = 1; if (g.o.position.distanceTo(camera.position) < 9 && t - lastBoing > 1.2) { lastBoing = t; sfx.boing(); } } dx = g.tx - g.x; dz = g.tz - g.z; d = Math.hypot(dx, dz); }
-    const sp = (reduce ? .4 : 1) * g.speed * (g.chase >= 0 ? Math.min(1.25, d / 1.2) : 1);
-    g.look = Math.max(0, g.look - dt);
-    const want = g.look > 0 ? Math.atan2(-g.x, -g.z) : Math.atan2(dx, dz); let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
-    const step = g.look > 0 ? 0 : Math.min(d, sp * dt); g.x += Math.sin(g.yaw) * step; g.z += Math.cos(g.yaw) * step;
-    if (inPond(g.x, g.z)) { g.x -= Math.sin(g.yaw) * step * 2; g.z -= Math.cos(g.yaw) * step * 2; [g.tx, g.tz] = wander(); }
+    if (g.state === 'going' && d < .35) { g.state = 'inside'; g.o.visible = false; g.timer = R(4, 10); if (bubbleG === g) bubbleT = 0; continue; }
+    if (d < .4 && g.state === 'out' && !(L && L.state === 'out')) { [g.tx, g.tz] = wander(); if (Math.random() < .5) { g.hop = 1; if (g.o.position.distanceTo(camera.position) < 9 && t - lastBoing > 1.2) { lastBoing = t; sfx.boing(); } } dx = g.tx - g.x; dz = g.tz - g.z; d = Math.hypot(dx, dz); }
+    const chasing = L && L.state === 'out' && g.state === 'out';
+    const sp = (reduce ? .4 : 1) * g.speed * (chasing ? Math.min(1.25, d / 1.2) : 1);
+    g.look = Math.max(0, g.look - dt); g.spinT = Math.max(0, g.spinT - dt * 1.4);
+    const want = g.look > 0 ? Math.atan2(camera.position.x - g.x, camera.position.z - g.z) : Math.atan2(dx, dz); let dy = want - g.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
+    const step = g.look > 0 ? 0 : Math.min(d, sp * dt), nx = g.x + Math.sin(g.yaw) * step, nz = g.z + Math.cos(g.yaw) * step;
+    if (g.state !== 'going' && !g.exiting && (wet(nx, nz) || (nearBurrow(nx, nz) && burLZ(nx, nz) < BUR.cut + .1))) { [g.tx, g.tz] = wander(); } else { g.x = nx; g.z = nz; }
     g.hop = Math.max(0, g.hop - dt * 1.8);
-    g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw;
+    g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
     g.mx.timeScale = Math.max(.25, step / Math.max(dt, 1e-3) / 1.6);
   }
+  if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
+    bubble.style.transform = `translate(${(_v.x * .5 + .5) * innerWidth}px, ${(-_v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`; if (bubbleT <= 0) bubble.classList.remove('on'); }
+  if (!(t % .2 < dt)) {} else { const hg = gnomeAt(); hoverGnome = hg; document.body.classList.toggle('hovergnome', !!hg); }
+  // ducks paddle round the pond and drift along the river
+  for (const d of ducks) {
+    if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
+    else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
+      d.o.position.set(p.x - tg.z * d.off, groundY(p.x, p.z) + .07, p.z + tg.x * d.off); d.o.rotation.y = Math.atan2(tg.x * Math.sign(d.du), tg.z * Math.sign(d.du)); }
+  }
+  if (ducks.length && t - lastQuack > 14 && Math.random() < dt * .15 && camera.position.distanceTo(pond.position) < 18) { lastQuack = t; sfx.quack(); }
+  // chimney smoke puffs
+  for (const s of smoke) { s.userData.t = (s.userData.t + dt * .16) % 1; const q = s.userData.t; s.position.set(CHIM.x + Math.sin(q * 6 + t * .5) * .25 + q * 1.6 * (wind - .6), CHIM.y + q * 4.5, CHIM.z - q * .6);
+    s.scale.setScalar(.35 + q * 1.3); s.material.opacity = Math.sin(q * Math.PI) * .9; }
+  // lights come on in the burrow at night
+  burrowGlass.forEach(m => m.emissiveIntensity = night * 1.4);
+  lantern.material.opacity = night * (.75 + .15 * Math.sin(t * 7) * Math.sin(t * 3.1));
+  riverU.uLight.value = 1 - night * .55;
   // clouds drift
   for (const c of clouds) { c.position.x += c.userData.v * dt * 1.2; if (c.position.x > 260) c.position.x = -260; }
   // pond ripples
@@ -778,3 +924,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
+if (SNAP) window.__vael = {gnomes, camera, ducks, birds};

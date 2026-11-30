@@ -199,7 +199,33 @@ function land() {
 function swish() {
   if (!on) return; const t = ctx.currentTime, n = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
   n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2400, t + .35);
-  n.connect(f).connect(g).connect(sfxBus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.25, t + .15); g.gain.linearRampToValueAtTime(0, t + .45); n.start(t); n.stop(t + .5);
+  n.connect(f).connect(g).connect(sfxBus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .15); g.gain.linearRampToValueAtTime(0, t + .45); n.start(t); n.stop(t + .5);
+}
+
+// little gnome voices: a buzzy source through two vowel formants, one to three syllables
+const VOWELS = [[270, 2290], [300, 870], [730, 1090], [570, 840], [440, 1020], [400, 2000]];
+function syllable(t, pitch, dur, vol) {
+  const src = ctx.createOscillator(), g = ctx.createGain(); src.type = 'sawtooth';
+  const v = VOWELS[Math.floor(rand(0, VOWELS.length))], v2 = VOWELS[Math.floor(rand(0, VOWELS.length))];
+  src.frequency.setValueAtTime(pitch, t); src.frequency.linearRampToValueAtTime(pitch * rand(.85, 1.35), t + dur);
+  const out = ctx.createGain(); out.gain.value = 1;
+  [0, 1].forEach(k => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 9; f.frequency.setValueAtTime(v[k], t); f.frequency.linearRampToValueAtTime(v2[k], t + dur); src.connect(f).connect(out); });
+  out.connect(g).connect(sfxBus);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.setValueAtTime(vol, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur);
+  src.start(t); src.stop(t + dur + .02);
+}
+function voice() {
+  if (!on) return; const t = ctx.currentTime + .01, n = 1 + Math.floor(rand(0, 3)), base = rand(380, 560);
+  let s = t; for (let i = 0; i < n; i++) { const d = rand(.09, .2); syllable(s, base * (1 + i * rand(-.1, .25)), d, .9); s += d + rand(.01, .05); }
+}
+function quack() {
+  if (!on) return; const t = ctx.currentTime + .01;
+  for (let i = 0; i < (Math.random() < .5 ? 1 : 2); i++) {
+    const s = t + i * .2, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(260, s); o.frequency.linearRampToValueAtTime(180, s + .14);
+    f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 3; o.connect(f).connect(g).connect(ambBus);
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.12, s + .015); g.gain.linearRampToValueAtTime(0, s + .15); o.start(s); o.stop(s + .17);
+  }
 }
 
 /* ---------------- per-frame mix ---------------- */
@@ -208,7 +234,7 @@ function update(s) {
   const t = ctx.currentTime;
   windGain.gain.setTargetAtTime(.05 + Math.min(.25, (state.wind - 1) * .14), t, .3);
   windFilter.frequency.setTargetAtTime(380 + state.wind * 180, t, .4);
-  whooshGain.gain.setTargetAtTime(Math.min(.55, state.spin * .18), t, .06);
+  whooshGain.gain.setTargetAtTime(Math.min(.1, state.spin * .03), t, .08);
   whooshFilter.frequency.setTargetAtTime(400 + Math.min(3000, state.spin * 700), t, .06);
   beeGain.gain.setTargetAtTime(Math.min(.008, state.bee * state.bee * .008), t, .35);
   if (beeOsc) beeOsc.frequency.setTargetAtTime(190 + Math.sin(t * 3) * 12, t, .1);
@@ -221,4 +247,4 @@ function setOn(v) {
   master.gain.setTargetAtTime(v ? .225 : 0, ctx.currentTime, .25);
   if (!v) setTimeout(() => { if (!on) ctx.suspend(); }, 900);
 }
-export const sfx = {setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish};
+export const sfx = {setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack};
