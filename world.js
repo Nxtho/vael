@@ -639,10 +639,10 @@ loadModel('flag.json', gltf => {
 });
 
 // Brody the moose (with Paul the eagle on his antlers) ambles round the front yard
-const moose = {o: null, meshes: [], a: 0, hop: 0};
+const moose = {o: null, meshes: [], a: 0, hop: 0, mx: null, x: YARD.x + 3, z: YARD.z + 1.2, yaw: 0, speed: 0, anim: 0};
 loadModel('moose.json', gltf => {
   const m = gltf.scene; m.scale.setScalar(.62); toonify(m, {line: .9}); scene.add(m);
-  playAll(m, gltf.animations, .9); m.traverse(o => { if (o.isMesh) moose.meshes.push(o); }); moose.o = m;
+  moose.mx = playAll(m, gltf.animations, .9); m.traverse(o => { if (o.isMesh) moose.meshes.push(o); }); moose.o = m;
 });
 const MOOSE_SAYS = ["G'day, I'm Brody. This is my place.", 'Make yourself at home.', 'That bird on my head? That\'s Paul.', 'Paul: SKRAAA!', 'Mind the chillies.', 'Fancy a cuppa?'];
 
@@ -660,7 +660,7 @@ const gnomeAt = () => { ray.setFromCamera(ptr, camera); let best = null, bd = 1e
 addEventListener('click', e => {
   if (e.target.closest('a,button,input,.card,nav,#denui')) return;
   if (mode === 'den') { if (denHover) openCard(denHover); else if (denOpen) closeCard(); return; }
-  if (mode !== 'valley') return;
+  if (mode !== 'valley' && mode !== 'walk') return;
   if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
   const g = gnomeAt();
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
@@ -900,12 +900,85 @@ const wipe = $('#wipe');
 const DOOR_EYE = burLocal(0, .95 * BUR.k, BUR.cut + 1.1), DOOR_LOOK = burLocal(0, .85 * BUR.k, BUR.cut - 2);
 const enterFrom = new THREE.Vector3(), enterLook = new THREE.Vector3();
 let burrowMeshes = [];
-const enterDen = () => { if (mode !== 'valley') return; mode = 'entering'; modeT = 0; enterFrom.copy(camera.position); camera.getWorldDirection(enterLook).multiplyScalar(10).add(camera.position);
+const enterDen = () => { if (mode !== 'valley' && mode !== 'walk') return; walkReturn = mode === 'walk'; document.documentElement.classList.remove('walk'); mode = 'entering'; modeT = 0; enterFrom.copy(camera.position); camera.getWorldDirection(enterLook).multiplyScalar(10).add(camera.position);
   lenis && lenis.stop(); hint.classList.remove('on'); sfx.swish(); };
 const leaveDen = () => { if (mode !== 'den') return; mode = 'leavingOut'; modeT = 0; closeCard(); wipe.classList.add('closed'); sfx.swish(); };
 $('#denexit').addEventListener('click', leaveDen);
 document.querySelectorAll('[data-den]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); enterDen(); }));
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (denOpen) closeCard(); else leaveDen(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (denOpen) closeCard(); else if (mode === 'walk') exitWalk(); else leaveDen(); } });
+
+/* ---------------- walk mode: play as Brody ---------------- */
+let walkReturn = false;
+const keys = {}, joy = {x: 0, y: 0, id: null, ox: 0, oy: 0}, walkCamS = {yaw: 0, pitch: .38, dist: 6.2, drag: null, px: 0, py: 0, pos: null};
+const walkPrompt = $('#walkprompt'), joyEl = $('#joy');
+if (matchMedia('(hover: none)').matches) walkPrompt.textContent = 'Tap to go inside';
+const angD = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const enterWalk = () => { if (mode !== 'valley' || !moose.o) return; mode = 'walk'; walkReturn = false; lenis && lenis.stop();
+  document.documentElement.classList.add('walk'); hint.classList.remove('on'); sfx.swish(); walkCamS.yaw = moose.yaw + Math.PI; walkCamS.pos = camera.position.clone(); };
+const exitWalk = () => { if (mode !== 'walk') return; mode = 'valley'; document.documentElement.classList.remove('walk'); walkPrompt.classList.remove('on');
+  cur.p.copy(camera.position); cur.t.copy(moose.o.position); lenis && lenis.start(); sfx.swish(); };
+document.querySelectorAll('[data-walk]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); enterWalk(); }));
+$('#walkexit').addEventListener('click', exitWalk);
+walkPrompt.addEventListener('click', () => enterDen());
+addEventListener('keydown', e => { if (mode !== 'walk') return; keys[e.code] = true;
+  if (e.code === 'KeyE' && walkPrompt.classList.contains('on')) enterDen();
+  if (/Arrow|Space/.test(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('wheel', e => { if (mode === 'walk') walkCamS.dist = THREE.MathUtils.clamp(walkCamS.dist + e.deltaY * .004, 3.6, 12); }, {passive: true});
+addEventListener('pointerdown', e => {
+  if (mode !== 'walk' || e.target.closest('a,button,nav,#walkui .btn')) return;
+  if (e.pointerType === 'touch' && e.clientX < innerWidth * .45 && joy.id === null) { joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joyEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; joyEl.classList.add('on'); return; }
+  if (walkCamS.drag === null) { walkCamS.drag = e.pointerId; walkCamS.px = e.clientX; walkCamS.py = e.clientY; }
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId === joy.id) { const dx = e.clientX - joy.ox, dy = e.clientY - joy.oy, l = Math.hypot(dx, dy), k = Math.min(1, l / 60) / Math.max(l, 1);
+    joy.x = dx * k; joy.y = -dy * k; joyEl.style.setProperty('--kx', joy.x * 34 + 'px'); joyEl.style.setProperty('--ky', -joy.y * 34 + 'px'); return; }
+  if (e.pointerId === walkCamS.drag) { walkCamS.yaw -= (e.clientX - walkCamS.px) * .006; walkCamS.pitch = THREE.MathUtils.clamp(walkCamS.pitch + (e.clientY - walkCamS.py) * .004, .12, 1.15);
+    walkCamS.px = e.clientX; walkCamS.py = e.clientY; walkCamS.dragged = true; }
+});
+const endPtr = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joyEl.classList.remove('on'); } if (e.pointerId === walkCamS.drag) walkCamS.drag = null; };
+addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
+const canStand = (x, z, fy = 0, step = .1) => { if (wet(x, z) || Math.hypot(x - 2, z + 16) > 46 || Math.hypot(x, z) < 1.6) return false; const y = groundY(x, z); return y < 1.25 || y - fy < step * .9; };
+const MOOSE_HI = ["G'day!", 'Ello mate', 'Oi oi', 'Nice day for it'];
+const updateMoose = dt => {
+  if (!moose.o) return;
+  let vx = 0, vz = 0, want = 0;
+  if (mode === 'walk') {
+    let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, iy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
+    const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
+    const cy = walkCamS.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy);
+    vx = fx * iy - fz * ix; vz = fz * iy + fx * ix; want = Math.min(1, Math.hypot(ix, iy)) * (keys.ShiftLeft || keys.ShiftRight ? 7 : 4.2);
+  } else if (mode === 'valley') {
+    const tx = YARD.x + Math.cos(moose.a) * 3.2, tz = YARD.z + 1.2 + Math.sin(moose.a) * 1.6, dx = tx - moose.x, dz = tz - moose.z, d = Math.hypot(dx, dz);
+    if (d < 1) moose.a += dt * .45; vx = dx; vz = dz; want = Math.min(1.5, d * 1.5 + .4);
+  }
+  const vl = Math.hypot(vx, vz);
+  moose.speed += (want - moose.speed) * Math.min(1, dt * 6);
+  if (vl > 1e-3 && moose.speed > .05) {
+    const ty = Math.atan2(vx, vz); moose.yaw += angD(ty, moose.yaw) * Math.min(1, dt * 8);
+    const step = moose.speed * dt, nx = moose.x + vx / vl * step, nz = moose.z + vz / vl * step;
+    const fy = groundY(moose.x, moose.z);
+    if (canStand(nx, nz, fy, step)) { moose.x = nx; moose.z = nz; } else if (canStand(nx, moose.z, fy, step)) moose.x = nx; else if (canStand(moose.x, nz, fy, step)) moose.z = nz;
+  }
+  moose.hop = Math.max(0, moose.hop - dt * 2.5);
+  moose.o.position.set(moose.x, groundY(moose.x, moose.z) + Math.sin(moose.hop * Math.PI) * .35, moose.z); moose.o.rotation.y = moose.yaw;
+  moose.anim += ((moose.speed > .15 ? moose.speed / 2.2 : 0) - moose.anim) * Math.min(1, dt * 5); moose.mx.timeScale = Math.max(.0001, moose.anim);
+  if (mode !== 'walk') return;
+  // say hi to gnomes you bump into, and offer the door
+  for (const g of gnomes) if (g.o.visible && Math.hypot(g.x - moose.x, g.z - moose.z) < 1.9 && t - (g.hiT || -9) > 9) {
+    g.hiT = t; g.hop = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on'); break; }
+  walkPrompt.classList.toggle('on', Math.hypot(DOOR.x - moose.x, DOOR.z - moose.z) < 2.6);
+};
+const walkCam = dt => {
+  const m = moose.o.position;
+  if (walkCamS.drag === null && moose.speed > .6 && Math.abs(angD(moose.yaw, walkCamS.yaw + Math.PI)) < 1.3) walkCamS.yaw += angD(moose.yaw + Math.PI, walkCamS.yaw) * Math.min(1, dt * .9);
+  const cy = walkCamS.yaw, p = walkCamS.pitch, d = walkCamS.dist;
+  tmp.set(m.x + Math.sin(cy) * d * Math.cos(p), m.y + 1 + d * Math.sin(p), m.z + Math.cos(cy) * d * Math.cos(p));
+  tmp.y = Math.max(tmp.y, groundY(tmp.x, tmp.z) + .7);
+  if (!walkCamS.pos) walkCamS.pos = tmp.clone(); walkCamS.pos.lerp(tmp, SNAP ? 1 : 1 - Math.exp(-dt * 7));
+  camera.position.copy(walkCamS.pos); camera.lookAt(m.x, m.y + 1.05, m.z);
+};
 const stepMode = dt => {
   modeT += dt;
   if (mode === 'entering') {
@@ -915,10 +988,10 @@ const stepMode = dt => {
     if (modeT > 1.6) { mode = 'den'; modeT = 0; renderPass.scene = denScene; renderPass.camera = denCam; document.documentElement.classList.add('den'); sfx.setDen(true);
       denCam.position.copy(DEN_EYE).add(V.set(0, 0, -1.2)); wipe.classList.remove('closed'); }
   } else if (mode === 'leavingOut' && modeT > .55) {
-    mode = 'leaving'; modeT = 0; renderPass.scene = scene; renderPass.camera = camera; document.documentElement.classList.remove('den'); sfx.setDen(false); wipe.classList.remove('closed'); lenis && lenis.start();
+    mode = 'leaving'; modeT = 0; renderPass.scene = scene; renderPass.camera = camera; document.documentElement.classList.remove('den'); sfx.setDen(false); wipe.classList.remove('closed'); if (walkReturn) document.documentElement.classList.add('walk'); else lenis && lenis.start();
   } else if (mode === 'leaving') {
     const q = Math.min(1, modeT / 1.4), e = q * q * (3 - 2 * q);
-    tmp2.copy(camera.position); camera.position.lerpVectors(DOOR_EYE, tmp2, e); if (q >= 1) mode = 'valley';
+    tmp2.copy(camera.position); camera.position.lerpVectors(DOOR_EYE, tmp2, e); if (q >= 1) mode = walkReturn ? 'walk' : 'valley';
   }
 };
 const denFrame = (dt, time) => {
@@ -967,6 +1040,7 @@ const frame = time => {
   const dist = cur.p.distanceTo(cur.t), sway = reduce ? 0 : 1;
   camera.position.copy(cur.p).add(tmp.set(Math.sin(t * .31) * .05 * dist * sway + pmx * .06 * dist, Math.sin(t * .23) * .03 * dist * sway + pmy * .04 * dist, 0));
   camera.lookAt(cur.t);
+  if (mode === 'walk' || (mode === 'leaving' && walkReturn)) walkCam(dt);
   if (SNAP && window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); }
   sky.position.copy(camera.position); skyGroup.position.copy(camera.position);
 
@@ -1061,9 +1135,7 @@ const frame = time => {
     const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = "Enter Brody's Den"; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
-  if (moose.o) { moose.a += dt * .09; const ex = YARD.x + Math.cos(moose.a) * 3.2, ez = YARD.z + 1.2 + Math.sin(moose.a) * 1.6;
-    moose.hop = Math.max(0, moose.hop - dt * 2.5); moose.o.position.set(ex, groundY(ex, ez) + Math.sin(moose.hop * Math.PI) * .35, ez);
-    moose.o.rotation.y = Math.atan2(-Math.sin(moose.a) * 3.2, Math.cos(moose.a) * 1.6); }
+  updateMoose(dt);
   for (const d of ducks) {
     if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
     else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
@@ -1108,15 +1180,15 @@ const frame = time => {
   if (perfT > 1.5) { const avg = perfT / perfN; perfT = perfN = 0;
     if (avg > 1 / 42 && DPR > 1) setDPR(Math.max(1, DPR - .25));
     else if (avg < 1 / 57 && DPR < MAXDPR) { if (++perfGood > 2) { setDPR(Math.min(MAXDPR, DPR + .25)); perfGood = 0; } } else perfGood = 0; }
-  if (mode !== 'valley') stepMode(dt);
+  if (mode !== 'valley' && mode !== 'walk') stepMode(dt);
   if (mode === 'den' || mode === 'leavingOut') denFrame(dt, t);
   // tilt-shift: keep the sword (or the den) in focus, soften the top and bottom of frame
   const inDen = renderPass.scene === denScene;
-  _v.copy(rig.position).project(camera);
+  _v.copy(mode === 'walk' && moose.o ? moose.o.position : rig.position).project(camera);
   const focus = inDen ? .5 : THREE.MathUtils.clamp(_v.y * .5 + .5, .25, .75), amt = reduce ? 0 : inDen ? 1.1 : 1.7;
   tiltH.uniforms.r.value = tiltV.uniforms.r.value = focus; tiltH.uniforms.h.value = amt / innerWidth; tiltV.uniforms.v.value = amt / innerHeight;
   composer.render();
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose};
+if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose, keys, enterWalk, walkCamS, canStand, groundY, wet, DOOR, getMode: () => mode};
