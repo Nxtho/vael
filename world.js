@@ -2,6 +2,12 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeVertices, mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {sfx} from './audio.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SNAP = location.search.includes('snap');   // testing: no camera easing
@@ -28,7 +34,7 @@ const canvas = $('#gl');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'}); }
 catch (e) { document.body.classList.add('ready'); $('#loader').classList.add('done'); throw e; }
-const DPR = Math.min(devicePixelRatio, 2);
+const MAXDPR = Math.min(devicePixelRatio, 2); let DPR = MAXDPR;
 renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -254,7 +260,21 @@ instanced(new THREE.DodecahedronGeometry(.7, 0).scale(1.2, .7, 1), toon(0xa49fc0
 const pond = new THREE.Group(); pond.position.set(6, groundY(6, 6) + .03, 6); scene.add(pond);
 const pondShape = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283, r = 3.1 + Math.sin(a * 3) * .25 + Math.cos(a * 2) * .2; const x = Math.cos(a) * r * 1.25, y = Math.sin(a) * r; i ? pondShape.lineTo(x, y) : pondShape.moveTo(x, y); }
 const pondInk = new THREE.Mesh(new THREE.ShapeGeometry(pondShape).rotateX(-Math.PI / 2).scale(1.06, 1, 1.07), new THREE.MeshBasicMaterial({color: 0x2b1d3a}));
-const water = new THREE.Mesh(new THREE.ShapeGeometry(pondShape).rotateX(-Math.PI / 2), toon(0x5fc5e0)); water.position.y = .02; water.receiveShadow = true;
+const waterU = {uTime: U.uTime, uLight: {value: 1}};
+const water = new THREE.Mesh(new THREE.ShapeGeometry(pondShape).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({uniforms: waterU, fog: false,
+  vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform float uTime, uLight; varying vec2 vP;
+    void main(){
+      float r = length(vP / vec2(3.9, 3.35));
+      vec3 deep = vec3(.16, .52, .72), shallow = vec3(.42, .82, .9);
+      vec3 c = mix(deep, shallow, smoothstep(.15, .85, r));
+      float n = sin(vP.x*2.2 + uTime*.9) * sin(vP.y*2.8 - uTime*.7) + .5*sin((vP.x - vP.y)*3.4 + uTime*1.3);
+      c = mix(c, vec3(.85, .97, 1.), step(.86, n*.5 + .5) * .55);
+      float foam = smoothstep(.78, .9, r) * (.55 + .45 * sin(atan(vP.y, vP.x)*16. + uTime*2.));
+      c = mix(c, vec3(1.), clamp(foam, 0., 1.) * .85);
+      gl_FragColor = vec4(c * uLight, 1.);
+      #include <colorspace_fragment>
+    }`})); water.position.y = .02; water.receiveShadow = true;
 pond.add(pondInk, water);
 const ripples = [];
 for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0xd9f6ff, transparent: true})); r.position.set(R(-1.5, 1.5), .05, R(-1, 1)); r.userData.t = i / 4; pond.add(r); ripples.push(r); }
@@ -449,7 +469,7 @@ loadModel('gnome.json', gltf => {
     g.traverse(o => { if (o.isMesh && /Tunic|Hat/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(/Tunic/.test(o.material.name) ? tunic : hat); } });
     g.scale.setScalar(R(.62, .8)); scene.add(g);
     const [x, z] = wander(), mx = playAll(g, gltf.animations, 1.5, R(0, 1));
-    const gn = {o: g, mx, x, z, tx: 0, tz: 0, yaw: R(0, 6), speed: R(1.3, 2.1), hop: 0, chase: i % 3 === 2 ? i - 1 : -1};
+    const gn = {o: g, mx, x, z, tx: 0, tz: 0, yaw: R(0, 6), speed: R(1.3, 2.1), hop: 0, look: 0, chase: i % 3 === 2 ? i - 1 : -1};
     [gn.tx, gn.tz] = wander(); gnomes.push(gn);
   });
 });
@@ -460,7 +480,7 @@ loadModel('flag.json', gltf => {
 
 /* ---------------- poke the gem ---------------- */
 let pokes = 0, pokeT = 0;
-const poke = () => { pokes++; pokeT = 1; $('#pokes').textContent = 'Pokes so far: ' + pokes + (pokes >= 10 ? '. Pip is delighted.' : pokes >= 5 ? '. Pip is warming up to you.' : '');
+const poke = () => { pokes++; pokeT = 1; sfx.chime(74 + (pokes % 5) * 2); if (pokes % 2) cheer(); $('#pokes').textContent = 'Pokes so far: ' + pokes + (pokes >= 10 ? '. Pip is delighted.' : pokes >= 5 ? '. Pip is warming up to you.' : '');
   if (!halo) return; halo.getWorldPosition(_v); for (let i = 0; i < 14; i++) spawn(_v, true); };
 $('#poke').addEventListener('click', poke);
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(-9, -9);
@@ -474,9 +494,9 @@ let saved = ''; try { saved = localStorage.getItem('vael-name') || ''; } catch {
 const upd = () => { count.textContent = (16 - input.value.length) + ' letters left'; };
 input.value = saved; upd();
 document.fonts.load('800 64px Gluten').then(() => drawName(saved)).catch(() => drawName(saved));
-input.addEventListener('input', () => { upd(); drawName(input.value.trim()); });
+input.addEventListener('input', () => { upd(); drawName(input.value.trim()); sfx.tink(); });
 $('#eform').addEventListener('submit', e => { e.preventDefault(); const v = input.value.trim(); drawName(v); try { localStorage.setItem('vael-name', v); } catch {}
-  count.textContent = v ? 'Engraved. Vael belongs to ' + v + ' now.' : 'Type a name first.';
+  count.textContent = v ? 'Engraved. Vael belongs to ' + v + ' now.' : 'Type a name first.'; if (v) { sfx.chime(84); cheer(); }
   if (v && halo) { halo.getWorldPosition(_v); for (let i = 0; i < 12; i++) spawn(_v.clone().add(new THREE.Vector3((Math.random() - .5) * 2.4, (Math.random() - .5) * .4, .2)), true); } });
 $('#eclear').addEventListener('click', () => { input.value = ''; upd(); drawName(''); try { localStorage.removeItem('vael-name'); } catch {} });
 
@@ -538,7 +558,7 @@ const paint = f => {
   placeSky(sunG, -.32, lerp(.11, -.12, Math.min(1, tod / 1.25)));
   sunG.visible = tod < 1.3;
   placeSky(moonG, .45, lerp(-.1, .32, night)); moonG.visible = night > .01;
-  starMat.opacity = night;
+  starMat.opacity = night; waterU.uLight.value = 1 - night * .55;
   ffMat.opacity = night;
   const sd = new THREE.Vector3().subVectors(sunG.position, new THREE.Vector3()).normalize();
   sunL.position.copy(SWORD).addScaledVector(sd.y > .15 ? sd : V.set(-.4, .8, .45).normalize(), 60); sunL.target.position.copy(SWORD);
@@ -553,11 +573,82 @@ const paint = f => {
   navLinks.forEach(a => a.classList.toggle('on', a.dataset.to === '#' + secs[idx].id));
 };
 
+/* ---------------- post: bloom on the glows, then a filmic finish ---------------- */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, {type: THREE.HalfFloatType, samples: 4}));
+composer.setPixelRatio(DPR);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .3, .5, .97); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const finishPass = new ShaderPass({
+  uniforms: {tDiffuse: {value: null}, uTime: {value: 0}, uNight: {value: 0}, uAspect: {value: 1}},
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uNight, uAspect; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    void main(){
+      vec2 d = vUv - .5; float r = length(d * vec2(uAspect, 1.));
+      float ca = .0011 * r;                                   // whisper of lens fringe at the edges
+      vec3 c = vec3(texture2D(tDiffuse, vUv + d*ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d*ca).b);
+      c = mix(c, c * vec3(1.04, 1.0, .95), .6 - uNight * .6);  // warm grade by day
+      c = mix(c, c * vec3(.9, .95, 1.12), uNight * .7);         // cool grade at night
+      c *= 1. - smoothstep(.55, 1.15, r) * (.38 + uNight * .2); // vignette
+      c += (h(vUv * 900. + fract(uTime) * 61.) - .5) * .035;    // film grain
+      gl_FragColor = vec4(c, 1.);
+    }`
+});
+composer.addPass(finishPass);
+const setDPR = v => {
+  DPR = v; renderer.setPixelRatio(v); composer.setPixelRatio(v); composer.setSize(innerWidth, innerHeight);
+  U.uRes.value.set(innerWidth * v, innerHeight * v); U.uW.value = 2.6 * v; starMat.size = 2.4 * v;
+};
+
+/* ---------------- sword light trail ---------------- */
+const TRN = 30, trPos = new Float32Array(TRN * 6), trA = new Float32Array(TRN * 2), trIdx = [];
+for (let i = 0; i < TRN - 1; i++) { const a = i * 2; trIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+const trGeo = new THREE.BufferGeometry(); trGeo.setAttribute('position', new THREE.BufferAttribute(trPos, 3)); trGeo.setAttribute('a', new THREE.BufferAttribute(trA, 1)); trGeo.setIndex(trIdx);
+for (let i = 0; i < TRN; i++) { trA[i * 2] = trA[i * 2 + 1] = (1 - i / (TRN - 1)) ** 1.6; }
+const trMat = new THREE.ShaderMaterial({uniforms: {uO: {value: 0}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: `attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform float uO; varying float vA; void main(){ vec3 c = vec3(.55, 1., .9) * 1.3; gl_FragColor = vec4(c * vA * uO, vA * uO); }`});
+const trail = new THREE.Mesh(trGeo, trMat); trail.frustumCulled = false; scene.add(trail);
+const trHist = []; const TIP = new THREE.Vector3(), BASE = new THREE.Vector3();
+const pushTrail = () => {
+  bob.updateWorldMatrix(true, false);
+  TIP.set(0, 1.96, 0).applyMatrix4(bob.matrixWorld); BASE.set(0, 1.05, 0).applyMatrix4(bob.matrixWorld);
+  trHist.unshift([TIP.clone(), BASE.clone()]); if (trHist.length > TRN) trHist.pop();
+  for (let i = 0; i < TRN; i++) { const h = trHist[Math.min(i, trHist.length - 1)]; trPos.set([h[0].x, h[0].y, h[0].z, h[1].x, h[1].y, h[1].z], i * 6); }
+  trGeo.attributes.position.needsUpdate = true;
+};
+
+/* ---------------- gnomes cheer when something happens ---------------- */
+let lastBoing = 0;
+const cheer = () => { for (const g of gnomes) if (Math.hypot(g.x, g.z) < 18) { g.hop = 1; g.look = 2 + Math.random(); } sfx.boing(); };
+
+/* ---------------- sound button + UI sounds ---------------- */
+const sndBtn = $('#snd');
+const setSound = v => { sfx.setOn(v); sndBtn.setAttribute('aria-pressed', v); sndBtn.classList.toggle('on', v); sndBtn.querySelector('span').textContent = v ? 'Sound on' : 'Sound off'; try { localStorage.setItem('vael-sound', v ? '1' : '0'); } catch {} };
+sndBtn.addEventListener('click', () => { setSound(!sfx.isOn()); $('#sndtip')?.remove(); if (sfx.isOn()) sfx.chime(76); });
+let wantSound = false; try { wantSound = localStorage.getItem('vael-sound') === '1'; } catch {}
+if (wantSound) addEventListener('pointerdown', function first(e) { if (!e.target.closest('#snd') && !sfx.isOn()) setSound(true); removeEventListener('pointerdown', first); }, {once: true});
+document.querySelectorAll('.btn, .pill, .places button, .pin').forEach(b => { b.addEventListener('pointerenter', () => sfx.tick()); b.addEventListener('click', () => sfx.pop()); });
+
+/* ---------------- tilting cards + cursor sparkles ---------------- */
+if (matchMedia('(pointer: fine)').matches && !reduce) {
+  document.querySelectorAll('.card').forEach(c => {
+    c.addEventListener('pointermove', e => { if (!c.classList.contains('in')) return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      c.style.transition = 'transform .12s'; c.style.transform = `perspective(900px) rotateX(${-y * 5}deg) rotateY(${x * 6}deg) translateY(-3px)`; });
+    c.addEventListener('pointerleave', () => { c.style.transition = 'transform .5s cubic-bezier(.3,1.6,.5,1)'; c.style.transform = ''; });
+  });
+  let lastSpark = 0;
+  addEventListener('pointermove', e => { const n = performance.now(); if (n - lastSpark < 45) return; lastSpark = n;
+    const d = document.createElement('i'); d.className = 'cs'; d.style.left = e.clientX + 'px'; d.style.top = e.clientY + 'px'; d.style.setProperty('--dx', (Math.random() - .5) * 30 + 'px');
+    document.body.appendChild(d); setTimeout(() => d.remove(), 800); });
+}
+
 /* ---------------- loop ---------------- */
 const k0 = keyFor(0, narrowQ()); const cur = {p: new THREE.Vector3(...k0.p), t: new THREE.Vector3(...k0.t), tilt: k0.tilt, spin: 0};
-let windTime = 0, t = 0, sparkT = 0, glintT = 0, introT = -1, lastF = 0, wind = 1;
+let lastSpin = 0, lastIdx = -1, perfT = 0, perfN = 0, perfGood = 0, windTime = 0, t = 0, sparkT = 0, glintT = 0, introT = -1, lastF = 0, wind = 1;
 const clock = new THREE.Clock();
-const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); U.uRes.value.set(innerWidth * DPR, innerHeight * DPR); measure(); };
+const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth, innerHeight); finishPass.uniforms.uAspect.value = innerWidth / innerHeight; U.uRes.value.set(innerWidth * DPR, innerHeight * DPR); measure(); };
 addEventListener('resize', resize); addEventListener('load', measure); resize(); document.fonts.ready.then(measure);
 let pmx = 0, pmy = 0;
 const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -580,7 +671,7 @@ const frame = time => {
 
   // sword: drop-in intro, spin, bob
   let drop = 0, introSpin = 0;
-  if (introT >= 0 && introT < 1.6) { introT += dt; const q = Math.min(1, introT / 1.4), e = 1 - Math.pow(1 - q, 3); drop = (1 - e) * 9; introSpin = (1 - e) * 4; if (q >= 1 && halo) { halo.getWorldPosition(_v); for (let i = 0; i < 10; i++) spawn(_v, true); introT = 9; } }
+  if (introT >= 0 && introT < 1.6) { introT += dt; const q = Math.min(1, introT / 1.4), e = 1 - Math.pow(1 - q, 3); drop = (1 - e) * 9; introSpin = (1 - e) * 4; if (q >= 1 && halo) { halo.getWorldPosition(_v); for (let i = 0; i < 16; i++) spawn(_v, true); introT = 9; sfx.land(); cheer(); } }
   rig.position.set(SWORD.x, SWORD.y + drop, SWORD.z); rig.rotation.z = cur.tilt;
   spin.rotation.y = (cur.spin + introSpin) * Math.PI + (reduce ? 0 : Math.sin(t * .6) * .16 + pmx * .22);
   spin.rotation.x = reduce ? 0 : -pmy * .07;
@@ -597,7 +688,9 @@ const frame = time => {
     gemMats.forEach(m => m.emissiveIntensity = .25 + pulse * .25 + night * .6 + pokeT * .9);
     halo.material.opacity = .32 + pulse * .25 + night * .5 + pokeT * .6;
     halo.scale.setScalar((.6 + pulse * .12 + night * .35 + pokeT * .5) * SC);
-    pillar.material.opacity = (.28 + pulse * .1 + night * .35 + pokeT * .4) * Math.max(0, 1 - Math.abs(cur.tilt) / .9);
+    const camNear = THREE.MathUtils.smoothstep(camera.position.distanceTo(rig.position), 2.5, 6);
+    pillar.material.opacity = (.14 + pulse * .06 + night * .4 + pokeT * .3) * Math.max(0, 1 - Math.abs(cur.tilt) / .9) * camNear;
+    halo.material.opacity *= .35 + .65 * camNear;
     ring.material.opacity = .22 + pulse * .12 + night * .3; ring.scale.setScalar(1 + pulse * .08 + pokeT * .3);
     sparkT -= dt; if (sparkT < 0 && !reduce) { sparkT = .3 + Math.random() * .45; _v.set((Math.random() - .5) * .5, (Math.random() * 1.9 - .1) - MID * S + .2, .15).applyMatrix4(bob.matrixWorld); spawn(_v); }
     glintT += dt; if (glintT > 3.6 && !reduce) { glintT = 0; for (let i = 0; i < 3; i++) setTimeout(() => { _v.set(.08, .3 + i * .55 - MID * S + .5, .12).applyMatrix4(bob.matrixWorld); spawn(_v); }, i * 140); }
@@ -640,10 +733,11 @@ const frame = time => {
   for (const g of gnomes) {
     if (g.chase >= 0 && gnomes[g.chase]) { const L = gnomes[g.chase]; g.tx = L.x - Math.sin(L.yaw) * 1.1; g.tz = L.z - Math.cos(L.yaw) * 1.1; }
     let dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz);
-    if (d < .4 && g.chase < 0) { [g.tx, g.tz] = wander(); if (Math.random() < .5) g.hop = 1; dx = g.tx - g.x; dz = g.tz - g.z; d = Math.hypot(dx, dz); }
+    if (d < .4 && g.chase < 0) { [g.tx, g.tz] = wander(); if (Math.random() < .5) { g.hop = 1; if (g.o.position.distanceTo(camera.position) < 9 && t - lastBoing > 1.2) { lastBoing = t; sfx.boing(); } } dx = g.tx - g.x; dz = g.tz - g.z; d = Math.hypot(dx, dz); }
     const sp = (reduce ? .4 : 1) * g.speed * (g.chase >= 0 ? Math.min(1.25, d / 1.2) : 1);
-    const want = Math.atan2(dx, dz); let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
-    const step = Math.min(d, sp * dt); g.x += Math.sin(g.yaw) * step; g.z += Math.cos(g.yaw) * step;
+    g.look = Math.max(0, g.look - dt);
+    const want = g.look > 0 ? Math.atan2(-g.x, -g.z) : Math.atan2(dx, dz); let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
+    const step = g.look > 0 ? 0 : Math.min(d, sp * dt); g.x += Math.sin(g.yaw) * step; g.z += Math.cos(g.yaw) * step;
     if (inPond(g.x, g.z)) { g.x -= Math.sin(g.yaw) * step * 2; g.z -= Math.cos(g.yaw) * step * 2; [g.tx, g.tz] = wander(); }
     g.hop = Math.max(0, g.hop - dt * 1.8);
     g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw;
@@ -665,7 +759,22 @@ const frame = time => {
   // fireflies
   if (night > .01) { for (let i = 0; i < FN; i++) { const [x, y, z, ph] = fBase[i]; fPos[i * 3] = x + Math.sin(t * .7 + ph) * .8; fPos[i * 3 + 1] = y + Math.sin(t * 1.1 + ph * 2) * .4; fPos[i * 3 + 2] = z + Math.cos(t * .6 + ph) * .8; } ffGeo.attributes.position.needsUpdate = true; ffMat.size = .45 + .15 * Math.sin(t * 3); }
 
-  renderer.render(scene, camera);
+  // light trail while the sword is turning fast
+  const spinNow = cur.spin + introSpin, spinV = Math.abs(spinNow - lastSpin) / Math.max(dt, 1e-3); lastSpin = spinNow;
+  pushTrail(); trMat.uniforms.uO.value += (Math.min(1, Math.max(0, spinV - .25) * .8) - trMat.uniforms.uO.value) * Math.min(1, dt * 8);
+  // section change swish
+  const sIdx = Math.round(f); if (sIdx !== lastIdx) { if (lastIdx >= 0) sfx.swish(); lastIdx = sIdx; }
+  // mix the soundscape from what's on screen
+  let beeNear = 0; for (const b of bees) beeNear = Math.max(beeNear, 1 - b.o.position.distanceTo(camera.position) / 7);
+  sfx.update({night, wind, spin: spinV, bee: Math.max(0, beeNear)});
+  finishPass.uniforms.uTime.value = t; finishPass.uniforms.uNight.value = night;
+  bloom.strength = (.22 + night * .3) * (.45 + .55 * THREE.MathUtils.smoothstep(camera.position.distanceTo(rig.position), 2.5, 6));
+  // keep it smooth: drop resolution if frames are slow, raise it back when there's headroom
+  perfT += dt; perfN++;
+  if (perfT > 1.5) { const avg = perfT / perfN; perfT = perfN = 0;
+    if (avg > 1 / 42 && DPR > 1) setDPR(Math.max(1, DPR - .25));
+    else if (avg < 1 / 57 && DPR < MAXDPR) { if (++perfGood > 2) { setDPR(Math.min(MAXDPR, DPR + .25)); perfGood = 0; } } else perfGood = 0; }
+  composer.render();
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
