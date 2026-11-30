@@ -205,6 +205,7 @@ for (const [a, b, via = []] of EDGES) {
 const pathPts = netPts;
 const pathDist = (x, z) => distTo(pathPts, x, z);
 const nearBurrow = (x, z) => Math.hypot(x - BUR.x, z - BUR.z) < 7.8;
+const GARDEN = {x: 19.5, z: -5.5, r: 8.5};   // the gnome garden: visitors' mushroom huts
 addHill(0, 0, 7.6, 1.1, 7.6, 0x6dba62);
 // the gnomes' hill: a dome with its front sliced off flat so the burrow door can sit in it
 {
@@ -239,7 +240,7 @@ for (let i = 0; i < 13; i++) {
 }
 
 /* ---------------- trees (instanced, swaying) ---------------- */
-const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x - VC.x, z - VC.z) < 15 || Math.hypot(x, z) < 7 || riverDist(x, z) < 2.8 || pathDist(x, z) < 1.3 || nearBurrow(x, z) || Math.hypot(x - POND.x, z - POND.z) < 5 || Math.hypot(x - 13, z + 25) < 6 || Math.hypot(x - 23, z + 22) < 5;
+const blocked = (x, z) => PATH_CLEAR(x, z) || Math.hypot(x - GARDEN.x, z - GARDEN.z) < GARDEN.r + 1.5 || Math.hypot(x - VC.x, z - VC.z) < 15 || Math.hypot(x, z) < 7 || riverDist(x, z) < 2.8 || pathDist(x, z) < 1.3 || nearBurrow(x, z) || Math.hypot(x - POND.x, z - POND.z) < 5 || Math.hypot(x - 13, z + 25) < 6 || Math.hypot(x - 23, z + 22) < 5;
 const pickSpots = (n, rMin, rMax, extra = () => false) => {
   const out = []; let guard = 0;
   while (out.length < n && guard++ < n * 40) {
@@ -622,7 +623,7 @@ loadModel('butterfly.json', gltf => {
   }
 });
 loadModel('gnome.json', gltf => {
-  toonify(gltf.scene, {line: .8});
+  toonify(gltf.scene, {line: .8}); gnomeSrc = gltf; growGarden();
   GNOME_COLS.forEach(([tunic, hat], i) => {
     const g = gltf.scene.clone(true);
     g.traverse(o => { if (o.isMesh && /Tunic|Hat/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(/Tunic/.test(o.material.name) ? tunic : hat); } });
@@ -646,6 +647,122 @@ loadModel('moose.json', gltf => {
 });
 const MOOSE_SAYS = ["G'day, I'm Brody. This is my place.", 'Make yourself at home.', 'That bird on my head? That\'s Paul.', 'Paul: SKRAAA!', 'Mind the chillies.', 'Fancy a cuppa?'];
 
+
+/* ---------------- the gnome garden: every visitor can plant a gnome ---------------- */
+// Shared list lives in Supabase once it's set up; until then it's saved in this browser only.
+const SUPA = {url: '', key: ''};
+const HATS = [0xe2475b, 0x4f86f7, 0xf6c445, 0x3fbf7f, 0x9b6cf0, 0xf07fae, 0x36c2c9, 0xf2803a];
+const TUNICS = [0x4f86f7, 0x3fbf7f, 0xf2a33a, 0x9b6cf0, 0xe2475b, 0x36c2c9, 0x6fae3a, 0x7a4bd1];
+const BEARDS = [0xfbf7ee, 0xc9c2b8, 0x8a5a36, 0xe0803a, 0x3a2a35, 0xf6d48a];
+const BAD = /(fuck|shit|cunt|nigg|fag|retard|rape|nazi|hitler|porn|dick|cock|pussy|whore|slut)/i;
+const cleanName = n => n.replace(/[^\p{L}\p{N} '_-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+const store = {
+  hdr: () => ({apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key, 'Content-Type': 'application/json'}),
+  async list() {
+    if (SUPA.url) try { const r = await fetch(`${SUPA.url}/rest/v1/gnomes?select=id,name,hat,tunic,beard&order=created_at.asc&limit=80`, {headers: store.hdr()}); if (r.ok) return await r.json(); } catch {}
+    try { return JSON.parse(localStorage.getItem('vael-gnomes') || '[]'); } catch { return []; }
+  },
+  async add(g) {
+    if (SUPA.url) { const r = await fetch(`${SUPA.url}/rest/v1/gnomes`, {method: 'POST', headers: {...store.hdr(), Prefer: 'return=representation'}, body: JSON.stringify(g)});
+      if (!r.ok) throw new Error('Could not save your gnome, try again in a sec'); return (await r.json())[0]; }
+    const all = await store.list(); const row = {...g, id: 'l' + Date.now()}; all.push(row); try { localStorage.setItem('vael-gnomes', JSON.stringify(all)); } catch {} return row;
+  }
+};
+const PLOTS = (() => {   // hut spots on a loose grid inside the garden, nearest the yard first
+  const out = [], gate = [GARDEN.x - 6, GARDEN.z];
+  for (let gx = -3; gx <= 3; gx++) for (let gz = -3; gz <= 3; gz++) {
+    const x = GARDEN.x + gx * 3.3 + (gz % 2 ? 1.65 : 0) + (rnd() - .5) * .6, z = GARDEN.z + gz * 3.0 + (rnd() - .5) * .6;
+    if (Math.hypot(x - GARDEN.x, z - GARDEN.z) > GARDEN.r || wet(x, z) || groundY(x, z) > .35 || pathDist(x, z) < 1.4 || riverDist(x, z) < 2.4) continue;
+    out.push({x, z, d: Math.hypot(x - gate[0], z - gate[1])});
+  }
+  return out.sort((a, b) => a.d - b.d);
+})();
+let gnomeSrc = null, hutSrc = null, gardenGrown = false;
+const residents = [], myGnomeId = (() => { try { return localStorage.getItem('vael-my-gnome'); } catch { return null; } })();
+const tagTex = (text, me) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 64;
+  g.font = '800 34px Gluten, cursive'; const w = Math.min(244, g.measureText(text).width + 34);
+  g.fillStyle = '#2b1d3a'; g.beginPath(); g.roundRect((256 - w) / 2, 6, w, 50, 25); g.fill();
+  g.fillStyle = me ? '#f6c445' : '#fff6e6'; g.beginPath(); g.roundRect((256 - w) / 2 + 4, 10, w - 8, 42, 21); g.fill();
+  g.fillStyle = '#2b1d3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 33);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const signTex = text => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 80;
+  g.fillStyle = '#f3e2bf'; g.fillRect(0, 0, 256, 80); g.fillStyle = '#5c3a24'; g.font = '800 38px Gluten, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let f = 38; while (g.measureText(text).width > 230 && f > 18) { f -= 2; g.font = `800 ${f}px Gluten, cursive`; } g.fillText(text, 128, 42);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
+const recolour = (o, map) => o.traverse(m => { if (!m.isMesh) return; for (const k in map) if (m.material.name.startsWith(k)) { m.material = m.material.clone(); m.material.color.set(map[k]); } });
+const plantGnome = (row, fresh) => {
+  const plot = PLOTS[residents.length % PLOTS.length]; if (!plot || !gnomeSrc || !hutSrc) return null;
+  const ring = Math.floor(residents.length / PLOTS.length), px = plot.x + ring * .7, pz = plot.z + ring * .5, me = row.id === myGnomeId;
+  const hut = hutSrc.scene.clone(true); hut.position.set(px, groundY(px, pz), pz); hut.rotation.y = Math.atan2(GARDEN.x - 6 - px, GARDEN.z - pz) * .6; hut.scale.setScalar(1.1);
+  recolour(hut, {HutCap: HATS[row.hat % HATS.length]});
+  hut.traverse(m => { if (m.isMesh && m.material.name.startsWith('SignBoard')) { m.material = m.material.clone(); m.material.map = signTex(row.name); m.material.color.set(0xffffff); m.material.needsUpdate = true; } });
+  scene.add(hut);
+  const g = gnomeSrc.scene.clone(true);
+  recolour(g, {Tunic: TUNICS[row.tunic % TUNICS.length], Hat: HATS[row.hat % HATS.length], Beard: BEARDS[row.beard % BEARDS.length]});
+  g.scale.setScalar(.72); scene.add(g);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({map: tagTex(row.name, me), transparent: true, depthWrite: false, depthTest: false})); tag.scale.set(1.5, .375, 1); tag.renderOrder = 5; scene.add(tag);
+  const mx = playAll(g, gnomeSrc.animations, 1.3, R(0, 1)), meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const fx = Math.sin(hut.rotation.y), fz = Math.cos(hut.rotation.y);
+  const r = {row, me, o: g, tag, hut, mx, meshes, hx: px + fx * 1.1, hz: pz + fz * 1.1, x: px + fx * 1.1, z: pz + fz * 1.1, tx: 0, tz: 0, yaw: hut.rotation.y, idle: R(.5, 3), hop: fresh ? 1.6 : 0, hiT: -9};
+  r.tx = r.x; r.tz = r.z; residents.push(r);
+  if (fresh) { hut.getWorldPosition(_v); _v.y += 1.6; for (let i = 0; i < 24; i++) spawn(_v, true); }
+  return r;
+};
+const growGarden = async () => {
+  if (gardenGrown || !gnomeSrc || !hutSrc) return; gardenGrown = true;
+  const rows = await store.list(); rows.forEach(row => plantGnome(row, false)); updateJoinBtn();
+};
+loadModel('gnomehut.json', gltf => { toonify(gltf.scene, {line: .8}); hutSrc = gltf; growGarden(); });
+const RES_SAYS = n => [`I'm ${n}!`, `${n}, at your service`, 'Welcome to the garden', 'Nice antlers', 'This is my hut', 'Hehe', 'Lovely day'];
+const updateResidents = dt => {
+  for (const r of residents) {
+    if (r.idle > 0) { r.idle -= dt; if (r.idle <= 0) { const a = R(0, 6.28), d = R(.4, 2.2); r.tx = r.hx + Math.cos(a) * d; r.tz = r.hz + Math.sin(a) * d; if (wet(r.tx, r.tz)) { r.tx = r.hx; r.tz = r.hz; } } }
+    const dx = r.tx - r.x, dz = r.tz - r.z, d = Math.hypot(dx, dz), moving = r.idle <= 0 && d > .05;
+    if (moving) { const st = Math.min(d, dt * .9); r.x += dx / d * st; r.z += dz / d * st; r.yaw += angD(Math.atan2(dx, dz), r.yaw) * Math.min(1, dt * 6); }
+    else if (r.idle <= 0) r.idle = R(2, 7);
+    r.hop = Math.max(0, r.hop - dt * 2.2);
+    const y = groundY(r.x, r.z) + Math.sin(Math.min(1, r.hop) * Math.PI) * .45;
+    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); r.mx.timeScale = moving ? 1.2 : .0001;
+    r.tag.position.set(r.x, y + 1.08, r.z);
+    const cd = camera.position.distanceTo(r.o.position); r.tag.material.opacity = THREE.MathUtils.clamp((26 - cd) / 8, 0, 1); r.tag.visible = mode !== 'den' && renderPass.scene === scene;
+    if (mode === 'walk' && moose.o && Math.hypot(r.x - moose.x, r.z - moose.z) < 1.9 && t - r.hiT > 10) { r.hiT = t; pokeResident(r); }
+  }
+};
+const pokeResident = r => { r.hop = 1; sfx.voice(); const L = RES_SAYS(r.row.name); bubble.textContent = L[Math.floor(Math.random() * L.length)]; bubbleG = r; bubbleT = 2; bubble.classList.add('on'); };
+const residentAt = () => { let best = null, bd = 1e9; for (const r of residents) { const h = ray.intersectObjects(r.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = r; } } return best; };
+
+// the join form
+const joinUI = $('#joinui'), joinName = $('#jname'), joinErr = $('#jerr'), pick = {hat: 0, tunic: 0, beard: 0};
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const drawPreview = () => { const svg = $('#jprev'); svg.querySelector('.ph').setAttribute('fill', hex(HATS[pick.hat])); svg.querySelector('.pt').setAttribute('fill', hex(TUNICS[pick.tunic]));
+  svg.querySelectorAll('.pb').forEach(e => e.setAttribute('fill', hex(BEARDS[pick.beard]))); $('#jprevname').textContent = cleanName(joinName.value) || 'Your gnome'; };
+[['hat', HATS], ['tunic', TUNICS], ['beard', BEARDS]].forEach(([k, list]) => { const row = $('#j' + k);
+  list.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (i === 0 ? ' on' : ''); b.style.background = hex(c); b.setAttribute('aria-label', k + ' colour ' + (i + 1));
+    b.addEventListener('click', () => { pick[k] = i; row.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); drawPreview(); sfx.tink(); }); row.appendChild(b); }); });
+pick.hat = Math.floor(rnd() * HATS.length); pick.tunic = Math.floor(rnd() * TUNICS.length);
+['hat', 'tunic'].forEach(k => $('#j' + k).querySelectorAll('.sw').forEach((x, i) => x.classList.toggle('on', i === pick[k])));
+joinName.addEventListener('input', drawPreview); drawPreview();
+const myResident = () => residents.find(r => r.me);
+const updateJoinBtn = () => document.querySelectorAll('[data-join]').forEach(b => { b.textContent = myResident() ? 'Visit my gnome' : 'Plant your gnome'; });
+const goToGnome = r => { if (mode === 'valley') enterWalk(); if (mode !== 'walk') return; moose.x = GARDEN.x - GARDEN.r - 1.2; moose.z = GARDEN.z + 1; moose.yaw = Math.atan2(r.x - moose.x, r.z - moose.z); walkCamS.yaw = moose.yaw + Math.PI; walkCamS.pos = null; };
+document.querySelectorAll('[data-join]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const r = myResident();
+  if (r) { goToGnome(r); return; } joinUI.classList.add('on'); document.documentElement.classList.add('joining'); setTimeout(() => joinName.focus(), 50); sfx.pop(); }));
+const closeJoin = () => { joinUI.classList.remove('on'); document.documentElement.classList.remove('joining'); };
+$('#jclose').addEventListener('click', closeJoin);
+joinUI.addEventListener('click', e => { if (e.target === joinUI) closeJoin(); });
+$('#jform').addEventListener('submit', async e => {
+  e.preventDefault(); const name = cleanName(joinName.value);
+  if (name.length < 2) { joinErr.textContent = 'Give your gnome a name (2 letters or more)'; return; }
+  if (BAD.test(name.replace(/[^a-z]/gi, ''))) { joinErr.textContent = "Let's pick a friendlier name"; return; }
+  joinErr.textContent = 'Planting...';
+  try { const row = await store.add({name, hat: pick.hat, tunic: pick.tunic, beard: pick.beard});
+    try { localStorage.setItem('vael-my-gnome', row.id); } catch {}
+    row.id = String(row.id); const r = plantGnome({...row}, true); if (r) { r.me = true; r.tag.material.map = tagTex(name, true); }
+    joinErr.textContent = ''; closeJoin(); updateJoinBtn(); sfx.chime(84); cheer();
+    if (r) { goToGnome(r); setTimeout(() => { bubble.textContent = `Welcome to the burrow, ${name}!`; bubbleG = r; bubbleT = 3.5; bubble.classList.add('on'); }, 900); }
+  } catch (err) { joinErr.textContent = err.message; }
+});
+
 /* ---------------- poke the gem ---------------- */
 let pokes = 0, pokeT = 0;
 const poke = () => { pokes++; pokeT = 1; sfx.chime(74 + (pokes % 5) * 2); if (pokes % 2) cheer(); $('#pokes').textContent = 'Pokes so far: ' + pokes + (pokes >= 10 ? '. Pip is delighted.' : pokes >= 5 ? '. Pip is warming up to you.' : '');
@@ -662,6 +779,7 @@ addEventListener('click', e => {
   if (mode === 'den') { if (denHover) openCard(denHover); else if (denOpen) closeCard(); return; }
   if (mode !== 'valley' && mode !== 'walk') return;
   if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
+  const rr = residentAt(); if (rr) { pokeResident(rr); return; }
   const g = gnomeAt();
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
@@ -939,7 +1057,8 @@ addEventListener('pointermove', e => {
 });
 const endPtr = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; joyEl.classList.remove('on'); } if (e.pointerId === walkCamS.drag) walkCamS.drag = null; };
 addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
-const canStand = (x, z, fy = 0, step = .1) => { if (wet(x, z) || Math.hypot(x - 2, z + 16) > 46 || Math.hypot(x, z) < 1.6) return false; const y = groundY(x, z); return y < 1.25 || y - fy < step * .9; };
+const canStand = (x, z, fy = 0, step = .1) => { if (wet(x, z) || Math.hypot(x - 2, z + 16) > 46 || Math.hypot(x, z) < 1.6) return false; for (const r of residents) if (Math.hypot(x - r.hut.position.x, z - r.hut.position.z) < 1.05) return false;
+  const y = groundY(x, z); return y < 1.25 || y - fy < step * .9; };
 const MOOSE_HI = ["G'day!", 'Ello mate', 'Oi oi', 'Nice day for it'];
 const updateMoose = dt => {
   if (!moose.o) return;
@@ -1135,7 +1254,7 @@ const frame = time => {
     const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = "Enter Brody's Den"; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
-  updateMoose(dt);
+  updateMoose(dt); updateResidents(dt);
   for (const d of ducks) {
     if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
     else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
@@ -1191,4 +1310,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose, keys, enterWalk, walkCamS, canStand, groundY, wet, DOOR, getMode: () => mode};
+if (SNAP) window.__vael = {gnomes, camera, ducks, birds, moose, keys, enterWalk, walkCamS, canStand, groundY, wet, residents, PLOTS, GARDEN, DOOR, getMode: () => mode, pathDist, riverDist, nearBurrow, YARD, VC, POND};

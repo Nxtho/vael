@@ -84,6 +84,30 @@ html.walk canvas#gl{touch-action:none;cursor:grab}
 #joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--paper);border:3px solid var(--ink);transform:translate(var(--kx,0),var(--ky,0))}
 .walkhelp .tc{display:none}
 @media (hover:none){.walkhelp .kb{display:none}.walkhelp .tc{display:inline}.walkhelp{font-size:12px;white-space:normal;width:86vw;text-align:center}.walkhelp b{font-weight:700}}
+.join-pill{background:#ff9fd2}
+@media(max-width:1320px){nav .pill[data-to]{display:none}}
+.btn.join{background:#ff9fd2}
+#joinui{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(43,29,58,.35);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#joinui.on{opacity:1;visibility:visible}
+.jcard{position:relative;width:min(560px,100%);max-width:none;max-height:calc(100vh - 32px);overflow:auto;transform:scale(.92) rotate(-1deg);transition:transform .4s cubic-bezier(.3,1.6,.5,1)}
+#joinui.on .jcard{transform:none}
+.jcard h3{font-size:30px;margin:4px 0 12px}
+.jcard .x{position:absolute;right:12px;top:10px;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 22px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.jgrid{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:start}
+.jprevwrap{text-align:center}
+#jprev{width:140px;height:175px;animation:jbob 1.6s ease-in-out infinite}
+@keyframes jbob{50%{transform:translateY(-6px) rotate(2deg)}}
+.jprevname{font:800 17px Gluten,cursive;background:var(--ink);color:var(--paper);border-radius:999px;padding:3px 12px;display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jl{font-weight:800;margin:10px 0 6px}
+#jname{width:100%;font:700 18px Nunito,sans-serif;padding:10px 14px;border:3px solid var(--ink);border-radius:14px;background:#fff;box-shadow:0 3px 0 var(--ink);outline:none}
+#jname:focus{box-shadow:0 3px 0 var(--ink),0 0 0 4px #2fe0c6}
+.swrow{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:32px;height:32px;border-radius:50%;border:3px solid var(--ink);cursor:pointer;box-shadow:0 2px 0 var(--ink);transition:transform .15s}
+.sw:hover{transform:translateY(-2px)}
+.sw.on{transform:scale(1.15);box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.jnote{font-size:14px;margin:14px 0 10px;opacity:.85}
+.jerr{font-weight:800;margin-left:12px}
+@media(max-width:520px){.jgrid{grid-template-columns:1fr}.jprevwrap{display:flex;align-items:center;gap:12px;justify-content:center}#jprev{width:90px;height:112px}}
 #gbub{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:6px 12px;font:800 15px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s;margin-top:-12px}
 #gbub::after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;margin-left:-6px;background:var(--paper);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 #gbub.on{opacity:1}
@@ -245,6 +269,38 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 <div id="gbub" aria-live="polite"></div>
 <div id="wipe" aria-hidden="true"><i></i></div>
 <div id="hint3d" aria-hidden="true"></div>
+<div id="joinui" role="dialog" aria-modal="true" aria-labelledby="jtitle">
+  <form class="card jcard" id="jform" autocomplete="off">
+    <button class="x" id="jclose" type="button" aria-label="Close">&times;</button>
+    <span class="tag">Join the burrow</span>
+    <h3 id="jtitle">Make your gnome</h3>
+    <div class="jgrid">
+      <div class="jprevwrap">
+        <svg id="jprev" viewBox="0 0 120 150" aria-hidden="true">
+          <ellipse cx="60" cy="142" rx="34" ry="6" fill="#2b1d3a" opacity=".18"/>
+          <path class="pt" d="M30 128c0-30 12-46 30-46s30 16 30 46z" fill="#4f86f7" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
+          <rect x="31" y="104" width="58" height="9" rx="4" fill="#3a2a35"/>
+          <circle cx="60" cy="66" r="21" fill="#ffcfab" stroke="#2b1d3a" stroke-width="4"/>
+          <path class="pb" d="M40 70c2 26 12 40 20 44 8-4 18-18 20-44-6 6-34 6-40 0z" fill="#fbf7ee" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="60" cy="72" r="6" fill="#ff9d8c" stroke="#2b1d3a" stroke-width="3"/>
+          <circle cx="52" cy="62" r="2.6" fill="#2b1d3a"/><circle cx="68" cy="62" r="2.6" fill="#2b1d3a"/>
+          <path class="ph" d="M36 52c4-20 14-38 32-46-2 14 4 30 16 46z" fill="#e2475b" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
+          <rect class="ph" x="34" y="48" width="52" height="9" rx="4.5" fill="#e2475b" stroke="#2b1d3a" stroke-width="4"/>
+        </svg>
+        <div class="jprevname" id="jprevname">Your gnome</div>
+      </div>
+      <div>
+        <label class="jl" for="jname">Name</label>
+        <input id="jname" maxlength="14" placeholder="e.g. Jacko" spellcheck="false">
+        <div class="jl">Hat</div><div class="swrow" id="jhat"></div>
+        <div class="jl">Tunic</div><div class="swrow" id="jtunic"></div>
+        <div class="jl">Beard</div><div class="swrow" id="jbeard"></div>
+      </div>
+    </div>
+    <p class="jnote">Your gnome gets its own mushroom hut in the garden, with your name on the sign. Everyone who visits can see it.</p>
+    <div class="row"><button class="btn" type="submit">Plant my gnome</button><span class="jerr" id="jerr" role="status"></span></div>
+  </form>
+</div>
 <div id="walkui">
   <button class="btn alt" id="walkexit" type="button">Back to the page</button>
   <div class="walkhelp"><span class="kb"><b>WASD</b> or arrows to walk &middot; <b>Shift</b> to run &middot; drag to look &middot; <b>Esc</b> to stop</span><span class="tc">Left thumb to walk &middot; drag right side to look</span></div>
@@ -267,6 +323,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <li><a class="pill" href="#map" data-to="#map">Map</a></li>
     <li><a class="pill" href="#engrave" data-to="#engrave">Engrave</a></li>
     <li><a class="pill walk-pill" href="#top" data-walk>Play as Brody</a></li>
+    <li><a class="pill join-pill" href="#top" data-join>Plant your gnome</a></li>
     <li><a class="pill den-pill" href="#top" data-den>Brody's Den</a></li>
   </ul>
   <div class="sndwrap"><button class="pill snd" id="snd" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="3" height="6" rx="1.5"/><rect x="8.5" y="5" width="3" height="14" rx="1.5"/><rect x="14" y="8" width="3" height="8" rx="1.5"/><rect x="19.5" y="10" width="2.5" height="4" rx="1.2"/></svg><span>Sound off</span></button>
@@ -283,6 +340,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
         <a class="btn" href="#legend" data-to="#legend">Start the quest</a>
         <a class="btn alt" href="#engrave" data-to="#engrave">Put your name on it</a>
         <a class="btn walk" href="#top" data-walk>Walk around as Brody</a>
+        <a class="btn join" href="#top" data-join>Plant your gnome</a>
         <a class="btn teal" href="#top" data-den>Visit Brody's Den</a>
       </div>
     </div>
