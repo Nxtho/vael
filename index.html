@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vael, a sword with a gem</title>
+<title>Vael: cosy clothes made by gnomes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gluten:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -56,9 +56,9 @@ body.hovergem,body.hovergnome,body.hoverhot{cursor:pointer}
 html.den #denui{display:block}
 html.den{overflow:hidden}
 html.den main,html.den footer,html.den .hint,html.den #gbub{visibility:hidden}
-html.den nav ul{display:none}
+
 .denhead{position:absolute;left:max(4vw,16px);top:86px;max-width:340px;color:var(--paper)}
-.denhead h2{-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);font-size:clamp(38px,5vw,58px)}
+.denhead h2{font-size:clamp(30px,3.6vw,44px)!important;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);font-size:clamp(38px,5vw,58px)}
 .denhead p{font-weight:800;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:8px 12px;box-shadow:0 4px 0 var(--ink);display:inline-block;margin-top:6px;pointer-events:auto}
 #denexit{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);pointer-events:auto}
 #denexit:hover{transform:translateX(-50%) translateY(-2px)}
@@ -67,30 +67,11 @@ html.den nav ul{display:none}
 #dencard h3{font-size:30px;margin:2px 0 10px}
 #dencard .x{position:absolute;right:12px;top:10px;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 22px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
 @media(max-width:700px){#dencard{top:auto;bottom:96px;right:16px;transform:translateY(20px)}#dencard.on{transform:none}.denhead{top:76px}}
-.walk-pill{background:var(--sun,#f6c445)}
-.btn.walk{background:#f6c445}
-#walkui{position:fixed;inset:0;z-index:12;pointer-events:none;display:none}
-html.walk #walkui{display:block}
-html.walk{overflow:hidden}
-html.walk main,html.walk footer,html.walk .hint{visibility:hidden}
-html.walk nav ul{display:none}
-html.walk canvas#gl{touch-action:none;cursor:grab}
-#walkexit{position:absolute;left:max(4vw,16px);top:86px;pointer-events:auto}
-.walkhelp{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:8px 16px;font:700 14px Nunito,sans-serif;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
-#walkprompt{position:absolute;left:50%;bottom:84px;transform:translateX(-50%) scale(.8);opacity:0;transition:opacity .2s,transform .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
-#walkprompt.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
-#joy{position:fixed;left:0;top:0;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid var(--ink);background:rgba(255,248,235,.35);opacity:0;transition:opacity .15s}
-#joy.on{opacity:1}
-#joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--paper);border:3px solid var(--ink);transform:translate(var(--kx,0),var(--ky,0))}
-.walkhelp .tc{display:none}
-@media (hover:none){.walkhelp .kb{display:none}.walkhelp .tc{display:inline}.walkhelp{font-size:12px;white-space:normal;width:86vw;text-align:center}.walkhelp b{font-weight:700}}
-.join-pill{background:#ff9fd2}
 @media(max-width:1320px){nav .pill[data-to]{display:none}}
-.btn.join{background:#ff9fd2}
-#joinui{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(43,29,58,.35);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
-#joinui.on{opacity:1;visibility:visible}
+#checkout{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(43,29,58,.35);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#checkout.on{opacity:1;visibility:visible}
 .jcard{position:relative;width:min(560px,100%);max-width:none;max-height:calc(100vh - 32px);overflow:auto;transform:scale(.92) rotate(-1deg);transition:transform .4s cubic-bezier(.3,1.6,.5,1)}
-#joinui.on .jcard{transform:none}
+#checkout.on .jcard{transform:none}
 .jcard h3{font-size:30px;margin:4px 0 12px}
 .jcard .x{position:absolute;right:12px;top:10px;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 22px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
 .jgrid{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:start}
@@ -108,31 +89,69 @@ html.walk canvas#gl{touch-action:none;cursor:grab}
 .jnote{font-size:14px;margin:14px 0 10px;opacity:.85}
 .jerr{font-weight:800;margin-left:12px}
 @media(max-width:520px){.jgrid{grid-template-columns:1fr}.jprevwrap{display:flex;align-items:center;gap:12px;justify-content:center}#jprev{width:90px;height:112px}}
-#fishbtn{position:absolute;right:max(4vw,16px);bottom:84px;pointer-events:auto;opacity:0;transform:scale(.8);transition:opacity .2s,transform .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none;background:#9fd8ff}
-#fishbtn.on{opacity:1;transform:none;pointer-events:auto}
-#fishui{position:absolute;inset:0;pointer-events:none;display:none}
-#fishui.on{display:block}
-#fishmsg{position:absolute;left:50%;top:22%;transform:translateX(-50%) scale(.8);opacity:0;transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1);background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:6px 16px;font:800 18px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
-#fishmsg.on{opacity:1;transform:translateX(-50%)}
-#fishmsg.bang{font-size:54px;padding:0 26px;background:#f6c445;animation:bang .3s infinite alternate}
-@keyframes bang{to{transform:translateX(-50%) rotate(6deg) scale(1.08)}}
-#fishbar{position:absolute;left:50%;bottom:140px;width:min(420px,80vw);height:30px;margin-left:min(-210px,-40vw);border:3px solid var(--ink);border-radius:999px;background:var(--paper);box-shadow:0 4px 0 var(--ink);opacity:0;transition:opacity .2s;overflow:visible}
-#fishbar.on{opacity:1}
-#fishbar .zone{position:absolute;top:3px;bottom:3px;left:calc((var(--z,.5) - var(--zw,.2) / 2) * 100%);width:calc(var(--zw,.2) * 100%);background:#3fbf7f;border-radius:999px}
-#fishbar:not(.reel) .zone{background:linear-gradient(90deg,#f6c445,#3fbf7f)}
-#fishbar .mk{position:absolute;top:-8px;bottom:-8px;width:8px;margin-left:-4px;left:calc(var(--m,0) * 100%);background:var(--ink);border-radius:4px}
-#fishbar .dots{position:absolute;left:50%;top:-30px;transform:translateX(-50%);display:none;gap:6px}
-#fishbar.reel .dots{display:flex}
-#fishbar .dots i{width:16px;height:16px;border-radius:50%;border:3px solid var(--ink);background:var(--paper)}
-#fishbar .dots i:nth-child(-n+3){background:var(--paper)}
-#fishbar[style*="--hits: 1"] .dots i:nth-child(1),#fishbar[style*="--hits: 2"] .dots i:nth-child(-n+2),#fishbar[style*="--hits: 3"] .dots i{background:#3fbf7f}
-#fishbar.hit{animation:hit .25s}
-@keyframes hit{50%{transform:scale(1.06)}}
-#fishcard{position:absolute;right:max(4vw,16px);top:50%;width:min(340px,calc(100vw - 32px));pointer-events:auto;opacity:0;visibility:hidden;transform:translateY(-40%) scale(.92) rotate(1.5deg);transition:opacity .25s,transform .45s cubic-bezier(.3,1.6,.5,1),visibility .25s}
-#fishcard.on{opacity:1;visibility:visible;transform:translateY(-50%)}
-#fishcard h3{font-size:30px;margin:4px 0 6px}
-.fcmeta{font-size:14px;margin:8px 0 14px}
-@media(max-width:700px){#fishcard{top:auto;bottom:150px;transform:translateY(20px)}#fishcard.on{transform:none}}
+.cartpill{gap:6px;padding:0 12px 0 10px;position:relative}
+.cartpill svg{width:24px;height:24px}
+.cc{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:var(--ink);color:var(--paper);font:800 12px Nunito}
+.cc.zero{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.cartpill.bump{animation:bump .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bump{40%{transform:scale(1.18) rotate(-4deg)}}
+.tag.drop{background:#ff9fd2}
+.cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;pointer-events:auto}
+.cats button{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;border:3px solid var(--ink);border-radius:18px;background:#fff;padding:8px 12px;box-shadow:0 4px 0 var(--ink);cursor:pointer;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s,background .2s}
+.cats button:hover{transform:translateY(-3px) rotate(-1deg);box-shadow:0 7px 0 var(--ink);background:var(--butter)}
+.cats svg{grid-row:span 2;width:52px;height:52px}
+.cats b{font:800 19px Gluten,cursive}
+.cats span{font-size:13px;font-weight:700;opacity:.75}
+.steps{margin:6px 0 10px;padding-left:22px}
+.steps li{margin:8px 0}
+.seasons{max-width:520px}
+.slist{list-style:none;margin:8px 0 10px;padding:0}
+.slist li{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border-radius:14px;opacity:.6}
+.slist li.now{opacity:1;background:rgba(47,224,198,.22)}
+.slist .n{display:grid;place-items:center;width:44px;height:44px;border:3px solid var(--ink);border-radius:50%;background:var(--butter);font:800 16px Gluten,cursive}
+.slist b{display:block;font:800 19px Gluten,cursive}
+.slist span:not(.n){font-size:14px}
+#pview{position:fixed;inset:0;z-index:35;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;background:rgba(58,36,24,.18);-webkit-backdrop-filter:blur(9px) saturate(1.05);backdrop-filter:blur(9px) saturate(1.05)}
+#pview.on{opacity:1;visibility:visible}
+#pcan{position:absolute;inset:0;width:100%;height:100%;display:block}
+#pview .pcard{position:absolute;right:max(4vw,16px);top:50%;width:min(400px,calc(100vw - 32px));transform:translateY(-46%) scale(.94);transition:transform .45s cubic-bezier(.3,1.6,.5,1);max-height:calc(100vh - 110px);overflow:auto}
+#pview.on .pcard{transform:translateY(-50%)}
+.pcard h3{font-size:32px;margin:2px 0 4px}
+.pcard .price{margin:0 0 6px;font-size:20px}
+.pcard .ph{font-size:12px;font-weight:800;background:var(--butter);border:2px solid var(--ink);border-radius:999px;padding:1px 8px;vertical-align:middle}
+.pcard .x,.cdraw .x{position:absolute;right:12px;top:10px;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 22px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.sizes{display:flex;flex-wrap:wrap;gap:8px}
+.sz{min-width:46px;height:40px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:800 14px Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.sz.on{background:var(--ink);color:var(--paper)}
+.pcard .row{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+.pnav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;font-weight:800}
+.pnav button{width:44px;height:44px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);font:800 26px/1 Nunito;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+@media(max-width:760px){#pview .pcard{top:auto;bottom:12px;right:12px;left:12px;width:auto;transform:translateY(20px);max-height:56vh}#pview.on .pcard{transform:none}.pcard h3{font-size:26px}}
+#cartui{position:fixed;inset:0;z-index:45;background:rgba(43,29,58,.3);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#cartui.on{opacity:1;visibility:visible}
+#cartui .cdraw{position:absolute;right:max(2vw,12px);top:12px;bottom:12px;width:min(420px,calc(100vw - 24px));max-width:none;display:flex;flex-direction:column;gap:10px;overflow:auto;transform:translateX(110%);transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+#cartui.on .cdraw{transform:none}
+.cdraw h3{font-size:30px}
+#clines{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#clines li{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:#fff;border:2.5px solid var(--ink);border-radius:14px;padding:8px 10px}
+#clines li>i{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--ink)}
+#clines b{display:block;font:800 16px Gluten,cursive;line-height:1.1}
+.qty{display:flex;align-items:center;gap:6px;font-weight:800}
+.qty button{width:28px;height:28px;border:2.5px solid var(--ink);border-radius:50%;background:var(--paper);font:800 16px/1 Nunito;cursor:pointer}
+.ctot{display:flex;justify-content:space-between;font:800 20px Nunito;border-top:3px dashed rgba(43,29,58,.25);padding-top:10px;margin-top:auto}
+.cdraw .btn{justify-content:center}
+#cgo:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.ksum{list-style:none;margin:6px 0;padding:0}
+.ksum li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-weight:700}
+.paybox{margin:12px 0;padding:12px 14px;border:3px dashed var(--ink);border-radius:14px;background:#fffbe9;font-size:15px}
+.kdone{text-align:center}
+.kdone .row{justify-content:center}
+#toast{position:fixed;left:50%;bottom:28px;z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--paper);border-radius:999px;padding:10px 18px;font:800 15px Nunito;transition:opacity .2s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#dencart{position:absolute;right:max(4vw,16px);bottom:28px;pointer-events:auto}
+html.pv #denexit,html.pv #dencart,html.pv .denhead{visibility:hidden}
+html.pv nav{z-index:38}
+html.den .cartpill{display:inline-flex}
 #gbub{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:6px 12px;font:800 15px Gluten,cursive;box-shadow:0 4px 0 var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s;margin-top:-12px}
 #gbub::after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;margin-left:-6px;background:var(--paper);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 #gbub.on{opacity:1}
@@ -294,60 +313,86 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 <div id="gbub" aria-live="polite"></div>
 <div id="wipe" aria-hidden="true"><i></i></div>
 <div id="hint3d" aria-hidden="true"></div>
-<div id="joinui" role="dialog" aria-modal="true" aria-labelledby="jtitle">
-  <form class="card jcard" id="jform" autocomplete="off">
-    <button class="x" id="jclose" type="button" aria-label="Close">&times;</button>
-    <span class="tag">Join the burrow</span>
-    <h3 id="jtitle">Make your gnome</h3>
-    <div class="jgrid">
-      <div class="jprevwrap">
-        <svg id="jprev" viewBox="0 0 120 150" aria-hidden="true">
-          <ellipse cx="60" cy="142" rx="34" ry="6" fill="#2b1d3a" opacity=".18"/>
-          <path class="pt" d="M30 128c0-30 12-46 30-46s30 16 30 46z" fill="#4f86f7" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
-          <rect x="31" y="104" width="58" height="9" rx="4" fill="#3a2a35"/>
-          <circle cx="60" cy="66" r="21" fill="#ffcfab" stroke="#2b1d3a" stroke-width="4"/>
-          <path class="pb" d="M40 70c2 26 12 40 20 44 8-4 18-18 20-44-6 6-34 6-40 0z" fill="#fbf7ee" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
-          <circle cx="60" cy="72" r="6" fill="#ff9d8c" stroke="#2b1d3a" stroke-width="3"/>
-          <circle cx="52" cy="62" r="2.6" fill="#2b1d3a"/><circle cx="68" cy="62" r="2.6" fill="#2b1d3a"/>
-          <path class="ph" d="M36 52c4-20 14-38 32-46-2 14 4 30 16 46z" fill="#e2475b" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
-          <rect class="ph" x="34" y="48" width="52" height="9" rx="4.5" fill="#e2475b" stroke="#2b1d3a" stroke-width="4"/>
-        </svg>
-        <div class="jprevname" id="jprevname">Your gnome</div>
-      </div>
-      <div>
-        <label class="jl" for="jname">Name</label>
-        <input id="jname" maxlength="14" placeholder="e.g. Jacko" spellcheck="false">
-        <div class="jl">Hat</div><div class="swrow" id="jhat"></div>
-        <div class="jl">Tunic</div><div class="swrow" id="jtunic"></div>
-        <div class="jl">Beard</div><div class="swrow" id="jbeard"></div>
-      </div>
-    </div>
-    <p class="jnote">Your gnome gets its own mushroom hut in the garden, with your name on the sign. Everyone who visits can see it.</p>
-    <div class="row"><button class="btn" type="submit">Plant my gnome</button><span class="jerr" id="jerr" role="status"></span></div>
-  </form>
+<div id="pview" role="dialog" aria-modal="true" aria-labelledby="pname">
+  <canvas id="pcan" aria-hidden="true"></canvas>
+  <div class="card pcard">
+    <button class="x" id="pclose" type="button" aria-label="Back to the shop">&times;</button>
+    <span class="tag" id="pcat">Tees</span>
+    <h3 id="pname">Product</h3>
+    <p class="price"><b id="pprice"></b> <span class="ph">placeholder</span></p>
+    <p id="pdesc"></p>
+    <div class="jl">Colour</div><div class="swrow" id="pcols"></div>
+    <div class="jl">Size</div><div class="sizes" id="psizes"></div>
+    <div class="row"><button class="btn" id="padd" type="button">Add to cart</button><a class="btn alt" href="#top" data-cart>View cart</a></div>
+    <div class="pnav" id="pnavw"><button type="button" id="pprev" aria-label="Previous">&lsaquo;</button><span id="pidx"></span><button type="button" id="pnext" aria-label="Next">&rsaquo;</button></div>
+  </div>
 </div>
-<div id="walkui">
-  <button class="btn alt" id="walkexit" type="button">Back to the page</button>
-  <div class="walkhelp"><span class="kb"><b>WASD</b> or arrows to walk &middot; <b>Shift</b> to run &middot; drag to look &middot; <b>Esc</b> to stop</span><span class="tc">Left thumb to walk &middot; drag right side to look</span></div>
-  <button class="btn teal" id="walkprompt" type="button">Press E to go inside</button>
-  <button class="btn" id="fishbtn" type="button">Press F to fish</button>
-  <div id="fishui">
-    <div id="fishmsg"></div>
-    <div id="fishbar"><span class="zone"></span><span class="mk"></span><span class="dots"><i></i><i></i><i></i></span></div>
-    <div class="card" id="fishcard">
-      <span class="tag">You caught</span>
-      <h3 id="fcname">A fish</h3>
-      <p id="fcline"></p>
-      <p class="fcmeta"><b id="fcsize"></b> &middot; <span id="fctotal"></span></p>
-      <button class="btn teal" id="fcagain" type="button">Cast again</button>
+<div id="cartui" role="dialog" aria-modal="true" aria-labelledby="ctitle">
+  <aside class="card cdraw">
+    <button class="x" id="cclose" type="button" aria-label="Close">&times;</button>
+    <span class="tag">Your bag</span>
+    <h3 id="ctitle">Cart</h3>
+    <p id="cempty" class="small">Nothing in here yet. The gnomes are judging gently.</p>
+    <ul id="clines"></ul>
+    <div class="ctot"><span>Subtotal</span><b id="ctotal">$0</b></div>
+    <button class="btn" id="cgo" type="button">Checkout and make your gnome</button>
+    <button class="btn alt" id="cshop" type="button">Keep shopping</button>
+  </aside>
+</div>
+<div id="checkout" role="dialog" aria-modal="true" aria-labelledby="ktitle">
+  <div class="card jcard">
+    <button class="x" id="kclose" type="button" aria-label="Close">&times;</button>
+    <div data-s="1">
+      <span class="tag">Checkout · step 1 of 2</span>
+      <h3 id="ktitle">Make your gnome</h3>
+      <div class="jgrid">
+        <div class="jprevwrap">
+          <svg id="jprev" viewBox="0 0 120 150" aria-hidden="true">
+            <ellipse cx="60" cy="142" rx="34" ry="6" fill="#2b1d3a" opacity=".18"/>
+            <rect class="pp" x="40" y="118" width="16" height="18" rx="6" fill="#4f86f7" stroke="#2b1d3a" stroke-width="3.5"/><rect class="pp" x="64" y="118" width="16" height="18" rx="6" fill="#4f86f7" stroke="#2b1d3a" stroke-width="3.5"/>
+            <path class="phood" d="M38 60c0-24 44-24 44 0z" fill="#7a4bd1" stroke="#2b1d3a" stroke-width="4"/>
+            <path class="pt" d="M30 124c0-30 12-44 30-44s30 14 30 44z" fill="#fff6e6" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="60" cy="66" r="21" fill="#ffcfab" stroke="#2b1d3a" stroke-width="4"/>
+            <path class="pb" d="M40 70c2 26 12 40 20 44 8-4 18-18 20-44-6 6-34 6-40 0z" fill="#fbf7ee" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="60" cy="72" r="6" fill="#ff9d8c" stroke="#2b1d3a" stroke-width="3"/>
+            <circle cx="52" cy="62" r="2.6" fill="#2b1d3a"/><circle cx="68" cy="62" r="2.6" fill="#2b1d3a"/>
+            <path class="ph" d="M36 52c4-20 14-38 32-46-2 14 4 30 16 46z" fill="#e2475b" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/>
+            <rect class="ph" x="34" y="48" width="52" height="9" rx="4.5" fill="#e2475b" stroke="#2b1d3a" stroke-width="4"/>
+          </svg>
+          <div class="jprevname" id="jprevname">Your gnome</div>
+        </div>
+        <div>
+          <label class="jl" for="jname">Gnome name</label>
+          <input id="jname" maxlength="14" placeholder="e.g. Jacko" spellcheck="false" autocomplete="off">
+          <div class="jl">Hat</div><div class="swrow" id="jhat"></div>
+          <div class="jl">Beard</div><div class="swrow" id="jbeard"></div>
+        </div>
+      </div>
+      <p class="jnote">Your gnome wears what's in your cart and lives in the valley with its name over its head. Everyone can see it, so keep the name friendly.</p>
+      <div class="row"><button class="btn" id="knext" type="button">Next: pay</button><span class="jerr" id="jerr" role="status"></span></div>
+    </div>
+    <div data-s="2" hidden>
+      <span class="tag">Checkout · step 2 of 2</span>
+      <h3>Pay for it</h3>
+      <ul class="ksum" id="ksum"></ul>
+      <div class="ctot"><span>Total</span><b id="ktotal">$0</b></div>
+      <div class="paybox"><b>Payments aren't switched on yet.</b> This is a preview of the store, so nothing is charged. Placing the order just plants <b id="kgname">your gnome</b> in the valley.</div>
+      <div class="row"><button class="btn teal" id="kplace" type="button">Place order (preview)</button><button class="btn alt" id="kback" type="button">Back</button><span class="jerr" id="kmsg" role="status"></span></div>
+    </div>
+    <div data-s="3" hidden class="kdone">
+      <span class="tag">Done</span>
+      <h3>Your gnome is on its way</h3>
+      <p>It's packing a little bag and heading out of the burrow now.</p>
+      <div class="row"><button class="btn" id="kdone" type="button">Go and meet it</button></div>
     </div>
   </div>
-  <div id="joy"><i></i></div>
 </div>
+<div id="toast" role="status"></div>
 <div id="denui">
-  <div class="denhead"><h2>Brody's Den</h2><p>Have a look around. Hover things and click the ones that wiggle.</p></div>
+  <div class="denhead"><h2>The Burrow Shop</h2><p>Click a display to see the gear. The counter is through the round door.</p></div>
   <aside id="dencard" class="card" aria-live="polite"><button class="x" id="denclose" type="button" aria-label="Close">&times;</button><span class="tag"></span><h3></h3><div class="body"></div><p class="small">Placeholder words for now. Swap in your own.</p></aside>
   <button class="btn" id="denexit" type="button">Back outside</button>
+  <a class="btn alt" id="dencart" href="#top" data-cart>Cart · <span data-ccount>0</span></a>
 </div>
 <canvas id="gl" aria-label="A cartoon sword with a gold guard and a glowing teal gem"></canvas>
 
@@ -355,14 +400,12 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
   <a class="logo" href="#top" data-to="#top"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l6 30-6 6-6-6z" fill="#dfe7ff" stroke="#2b1d3a" stroke-width="4" stroke-linejoin="round"/><path d="M14 40h36" stroke="#2b1d3a" stroke-width="10" stroke-linecap="round"/><path d="M14 40h36" stroke="#f6c445" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="40" r="7" fill="#2fe0c6" stroke="#2b1d3a" stroke-width="3.5"/></svg>Vael</a>
   <div class="navr">
   <ul>
-    <li><a class="pill" href="#legend" data-to="#legend">Legend</a></li>
-    <li><a class="pill" href="#gem" data-to="#gem">Gem</a></li>
-    <li><a class="pill" href="#map" data-to="#map">Map</a></li>
-    <li><a class="pill" href="#engrave" data-to="#engrave">Engrave</a></li>
-    <li><a class="pill walk-pill" href="#top" data-walk>Play as Brody</a></li>
-    <li><a class="pill join-pill" href="#top" data-join>Plant your gnome</a></li>
-    <li><a class="pill den-pill" href="#top" data-den>Brody's Den</a></li>
+    <li><a class="pill" href="#top" data-cat="shirts">Shirts</a></li>
+    <li><a class="pill" href="#top" data-cat="pants">Pants</a></li>
+    <li><a class="pill" href="#top" data-cat="hoodies">Hoodies</a></li>
+    <li><a class="pill" href="#top" data-cat="socks">Socks</a></li>
   </ul>
+  <a class="pill cartpill" href="#top" data-cart aria-label="Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.3 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8z" fill="#f6c445" stroke="#2b1d3a" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="#2b1d3a" stroke-width="2.2" stroke-linecap="round"/></svg><span class="cc zero" data-ccount>0</span></a>
   <div class="sndwrap"><button class="pill snd" id="snd" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="3" height="6" rx="1.5"/><rect x="8.5" y="5" width="3" height="14" rx="1.5"/><rect x="14" y="8" width="3" height="8" rx="1.5"/><rect x="19.5" y="10" width="2.5" height="4" rx="1.2"/></svg><span>Sound off</span></button>
   <div class="tip" id="sndtip">Turn the sound on for the full valley</div></div>
   </div>
@@ -371,152 +414,96 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 <main>
   <section class="sec hero" id="top" data-k="0">
     <div class="inner">
+      <span class="tag drop rv">Season 01 is out now</span>
       <h1 class="title" aria-label="Vael"><span>V</span><span>a</span><span>e</span><span>l</span></h1>
-      <p class="lede bubble rv">A sword that hums a little whenever someone nearby is about to be brave.</p>
+      <p class="lede bubble rv">Cosy clothes, made by gnomes in a burrow. Every order plants a little gnome in the valley, wearing what you bought.</p>
       <div class="row rv">
-        <a class="btn" href="#legend" data-to="#legend">Start the quest</a>
-        <a class="btn alt" href="#engrave" data-to="#engrave">Put your name on it</a>
-        <a class="btn walk" href="#top" data-walk>Walk around as Brody</a>
-        <a class="btn join" href="#top" data-join>Plant your gnome</a>
-        <a class="btn teal" href="#top" data-den>Visit Brody's Den</a>
+        <a class="btn" href="#top" data-shop>Step inside the shop</a>
+        <a class="btn alt" href="#gem" data-to="#gem">How it works</a>
       </div>
     </div>
     <div class="hint" aria-hidden="true"><i></i>scroll</div>
   </section>
 
   <section class="sec r" id="legend" data-k="1">
-    <div class="card rv">
-      <span class="tag">The legend</span>
-      <h2>Found at the bottom of a pond</h2>
-      <p>Nobody remembers forging Vael. A frog named Dennis found it in Fizzwater Pond and refused to say how long it had been down there.</p>
-      <p>It's been passed between six owners since. Each one was a bit braver by the time they handed it on, and nobody can work out if that's the sword or just them.</p>
-      <p class="small">Scroll and it turns in your hands.</p>
+    <div class="card drop1 rv">
+      <span class="tag">The drop</span>
+      <h2>Season 01: The Burrow</h2>
+      <p>Four things to start with. Small batches, soft fabric, and a gnome who personally checked every pocket.</p>
+      <div class="cats">
+        <button type="button" data-cat="shirts"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 10l-14 8 6 12 6-3v27h24V27l6 3 6-12-14-8c-2 5-6 7-10 7s-8-2-10-7z" fill="#fff6e6" stroke="#2b1d3a" stroke-width="3.5" stroke-linejoin="round"/></svg><b>Shirts</b><span>from $45</span></button>
+        <button type="button" data-cat="hoodies"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 12c0-6 16-6 16 0l14 8 4 30h-8l-3-20v26H17V30l-3 20H6l4-30z" fill="#9b6cf0" stroke="#2b1d3a" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 44h16v8H24z" fill="#7a4bd1" stroke="#2b1d3a" stroke-width="3"/></svg><b>Hoodies</b><span>from $89</span></button>
+        <button type="button" data-cat="pants"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28l4 50H36l-4-30-4 30H14z" fill="#4f86f7" stroke="#2b1d3a" stroke-width="3.5" stroke-linejoin="round"/><path d="M18 14h28" stroke="#2b1d3a" stroke-width="3"/></svg><b>Pants</b><span>from $75</span></button>
+        <button type="button" data-cat="socks"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h14v30l12 8c4 3 2 12-6 12H26c-6 0-8-6-6-10z" fill="#f6c445" stroke="#2b1d3a" stroke-width="3.5" stroke-linejoin="round"/><path d="M22 14h14" stroke="#e2475b" stroke-width="5"/></svg><b>Socks</b><span>from $18</span></button>
+      </div>
     </div>
   </section>
 
   <section class="sec" id="gem" data-k="2">
     <div class="card rv">
-      <span class="tag">The gem</span>
-      <h2>Her name is Pip</h2>
-      <p>The teal stone in the guard is called Pip. She glows brighter at night and goes a bit sulky if you ignore her.</p>
-      <p>Go on, give her a poke. Click the gem, or use the button.</p>
-      <button class="btn teal" id="poke" type="button">Poke Pip</button>
-      <p class="small" id="pokes" aria-live="polite">Pokes so far: 0</p>
+      <span class="tag">How it works</span>
+      <h2>Every order plants a gnome</h2>
+      <ol class="steps">
+        <li><b>Pick your gear</b> in the burrow shop.</li>
+        <li><b>Make your gnome</b> at checkout. Name, hat, beard.</li>
+        <li><b>It moves into the valley</b> wearing what you bought, with your name over its head, for everyone to see.</li>
+      </ol>
+      <p class="small"><b data-gcount>9</b> gnomes live here so far. Click one to say hi.</p>
     </div>
   </section>
 
   <section class="sec" id="stats" data-k="3">
     <div class="card stats rv">
-      <header><div><span class="tag">Item card</span><h2 style="margin:0">Vael</h2></div><span class="rar">Legendary</span></header>
-      <p class="small" style="margin:0">One-handed sword · gold guard · teal gem</p>
-      <div class="statrow"><span>Sharpness</span><div class="bar"><i style="--v:82%;background:#b8c7ec"></i></div><b>82</b></div>
-      <div class="statrow"><span>Sparkle</span><div class="bar"><i style="--v:97%;background:var(--teal)"></i></div><b>97</b></div>
-      <div class="statrow"><span>Bravery</span><div class="bar"><i style="--v:74%;background:#ff9fb0"></i></div><b>74</b></div>
-      <div class="statrow"><span>Weight</span><div class="bar"><i style="--v:38%;background:var(--butter)"></i></div><b>38</b></div>
-      <div class="statrow"><span>Snack slots</span><div class="bar"><i style="--v:12%;background:#c9a7ff"></i></div><b>1</b></div>
-      <p class="flavor">"It's lighter than it looks, and it looks pretty light." Dennis, the frog</p>
+      <header><div><span class="tag">Item card</span><h2 style="margin:0">Season 01</h2></div><span class="rar">Limited</span></header>
+      <p class="small" style="margin:0">Tees · hoodies · trackies · socks</p>
+      <div class="statrow"><span>Softness</span><div class="bar"><i style="--v:92%;background:#b8c7ec"></i></div><b>92</b></div>
+      <div class="statrow"><span>Cosiness</span><div class="bar"><i style="--v:97%;background:var(--teal)"></i></div><b>97</b></div>
+      <div class="statrow"><span>Gnome approved</span><div class="bar"><i style="--v:100%;background:#ff9fb0"></i></div><b>100</b></div>
+      <div class="statrow"><span>Pockets</span><div class="bar"><i style="--v:60%;background:var(--butter)"></i></div><b>2</b></div>
+      <div class="statrow"><span>Restocks</span><div class="bar"><i style="--v:12%;background:#c9a7ff"></i></div><b>0</b></div>
+      <p class="flavor">"I wore the hoodie to bed and now I live in it." A gnome, probably</p>
     </div>
   </section>
 
-  <section class="sec c mapsec" id="map" data-k="4">
-    <div class="mapwrap">
-      <div class="card mapcard rv"><svg id="mapsvg" viewBox="0 0 700 470" role="img" aria-label="Map of the Glimmerlands showing where Vael has been"></svg></div>
-      <div class="card places rv">
-        <span class="tag">Where it's been</span>
-        <h2>The Glimmerlands</h2>
-        <ol id="placelist"></ol>
-      </div>
+  <section class="sec c" id="map" data-k="4">
+    <div class="card seasons rv">
+      <span class="tag">Seasons</span>
+      <h2>A new drop every season</h2>
+      <ol class="slist">
+        <li class="now"><span class="n">01</span><div><b>The Burrow</b><span>Out now. Tees, hoodies, trackies, socks.</span></div></li>
+        <li><span class="n">02</span><div><b>The Pond</b><span>Coming next. Something with ducks.</span></div></li>
+        <li><span class="n">03</span><div><b>The Night Market</b><span>Later. Glows a bit.</span></div></li>
+      </ol>
+      <p class="small">Once a season sells out, it's gone. The gnomes wearing it stay.</p>
     </div>
   </section>
 
   <section class="sec c engrave" id="engrave" data-k="5">
     <div class="card rv">
-      <span class="tag">Engrave it</span>
-      <h2>Put your name on the blade</h2>
-      <p>Type it in and watch it get carved in. It's saved on this device, so the sword remembers you next time.</p>
-      <form class="field" id="eform" autocomplete="off">
-        <label for="ename" class="small" style="position:absolute;left:-9999px">Your name</label>
-        <input id="ename" maxlength="16" placeholder="Your hero name" spellcheck="false">
-        <button class="btn" type="submit">Engrave</button>
-        <button class="btn alt" type="button" id="eclear">Clear</button>
+      <span class="tag">First dibs</span>
+      <h2>Hear about the next drop first</h2>
+      <p>One email before each season goes live. No spam, the gnomes can't type that fast.</p>
+      <form class="field" id="dform" autocomplete="off">
+        <label for="demail" style="position:absolute;left:-9999px">Email</label>
+        <input id="demail" type="email" placeholder="you@email.com" spellcheck="false">
+        <button class="btn" type="submit">Notify me</button>
       </form>
-      <p class="count" id="ecount">16 letters left</p>
+      <p class="count" id="dmsg"></p>
     </div>
   </section>
 
   <section class="sec r night" id="night" data-k="6">
     <div class="card rv">
-      <span class="tag">Goodnight</span>
-      <h2>Rest up, hero</h2>
-      <p>Pip's on watch tonight. The sword will still be here in the morning, probably humming.</p>
-      <a class="btn" href="#top" data-to="#top">Back to sunset</a>
+      <span class="tag">Open late</span>
+      <h2>The shop never really closes</h2>
+      <p>The gnomes leave a lantern on. Pop in whenever.</p>
+      <a class="btn" href="#top" data-shop>Step inside</a>
     </div>
   </section>
 </main>
-<footer><span>Made by Brody Wylie in Adelaide</span><span>Sword modelled in Blender, drawn live with three.js</span></footer>
+<footer><span>Vael · made by gnomes in Adelaide</span><span>Preview store: products are placeholders and no real orders are taken yet</span></footer>
 
-<script>
-/* ---------- painted world, generated once ---------- */
-{
-const NS='http://www.w3.org/2000/svg', INK='#2b1d3a';
-let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e};
-const hill=(pts,bottom)=>{let d=`M${pts[0][0]},${bottom}L${pts[0][0]},${pts[0][1]}`;for(let i=0;i<pts.length-1;i++){const[a,b]=pts[i],[c,e]=pts[i+1],m=(a+c)/2;d+=`C${m},${b} ${m},${e} ${c},${e}`}return d+`L${pts.at(-1)[0]},${bottom}Z`};
-const ridge=(base,amp,step)=>{const p=[];for(let x=-120;x<1740;x+=step*(.7+rnd()*.6))p.push([x,base-rnd()*amp]);p.push([1760,base-rnd()*amp]);return p};
 
-/* ---------- map ---------- */
-const PLACES=[
-  {x:232,y:300,n:'Fizzwater Pond',d:'Where Dennis found it. The water fizzes on Tuesdays.',found:1},
-  {x:388,y:168,n:'Mount Crumb',d:'Looks like a scone from the south. Vael spent a winter stuck in the snow here.'},
-  {x:142,y:150,n:'The Wobble Woods',d:'The trees lean towards you when you walk past. Harmless, mostly.'},
-  {x:520,y:300,n:'Old Pickle Bridge',d:'A troll charges one pickle to cross. Vael paid in compliments instead.'},
-  {x:600,y:150,n:'Lantern Bay',d:'Boats light up at dusk. The sword was nearly traded here for a very good hat.'},
-  {x:360,y:392,n:'The Snoring Hills',d:'You can hear them at night. Best place in the land for a nap.'}
-];
-const m=document.getElementById('mapsvg');
-el('rect',{width:700,height:470,fill:'#8fd3e8'},m);
-for(let i=0;i<26;i++){const x=rnd()*680,y=rnd()*450;el('path',{d:`M${x},${y}q8,-6 16,0t16,0`,stroke:'#5fb3cf',fill:'none','stroke-width':3,'stroke-linecap':'round'},m)}
-const isl='M90,120C60,170 60,260 90,330C120,410 230,440 330,430C430,425 520,420 590,380C660,340 670,250 640,190C615,130 650,80 600,62C530,40 450,70 380,60C300,48 220,40 160,60C120,74 108,96 90,120Z';
-el('path',{d:isl,fill:'#f3dfae',stroke:INK,'stroke-width':4,transform:'translate(0,8)'},m);
-el('path',{d:isl,fill:'#9fd38a',stroke:INK,'stroke-width':4},m);
-// woods
-for(let i=0;i<9;i++){const x=110+rnd()*80,y=120+rnd()*70;el('circle',{cx:x,cy:y,r:13,fill:'#4fa35b',stroke:INK,'stroke-width':3},m)}
-// mountains
-[[360,190,60],[398,170,74],[440,192,54]].forEach(([x,y,h])=>{el('path',{d:`M${x-36},${y+20}L${x},${y-h+20}L${x+36},${y+20}Z`,fill:'#c8cbf0',stroke:INK,'stroke-width':3.5,'stroke-linejoin':'round'},m);el('path',{d:`M${x-12},${y-h+44}L${x},${y-h+20}L${x+12},${y-h+44}L${x+4},${y-h+38}L${x-4},${y-h+44}Z`,fill:'#fff',stroke:INK,'stroke-width':2.5,'stroke-linejoin':'round'},m)});
-// pond
-el('path',{d:'M200,290c10,-26 60,-30 72,-6c12,24 -10,44 -40,42c-26,-2 -40,-16 -32,-36z',fill:'#5fc5e0',stroke:INK,'stroke-width':3.5},m);
-// river + bridge
-el('path',{d:'M500,240C510,280 540,300 560,340C575,370 600,380 620,372',fill:'none',stroke:'#5fc5e0','stroke-width':14,'stroke-linecap':'round'},m);
-el('rect',{x:506,y:290,width:30,height:16,rx:4,fill:'#c97b52',stroke:INK,'stroke-width':3,transform:'rotate(-30 521 298)'},m);
-// hills
-[[330,400],[380,410],[420,398]].forEach(([x,y])=>el('path',{d:`M${x-30},${y+10}q30,-40 60,0z`,fill:'#61b05e',stroke:INK,'stroke-width':3,'stroke-linejoin':'round'},m));
-// boats in the bay
-[[612,118],[640,140]].forEach(([x,y])=>el('path',{d:`M${x-12},${y}h24l-5,8h-14z M${x},${y}v-14l9,10z`,fill:'#ffe08a',stroke:INK,'stroke-width':2.5,'stroke-linejoin':'round'},m));
-// journey path
-el('path',{d:'M232,300C200,230 150,200 142,150C200,120 330,120 388,168C450,200 520,230 520,300C540,240 590,190 600,150M520,300C470,360 400,380 360,392',fill:'none',stroke:INK,'stroke-width':3,'stroke-dasharray':'2 10','stroke-linecap':'round'},m);
-// compass
-const cg=el('g',{transform:'translate(70,410)'},m);el('circle',{r:26,fill:'#fff6e6',stroke:INK,'stroke-width':3},cg);el('path',{d:'M0,-20L6,0L0,20L-6,0Z',fill:'#d9606f',stroke:INK,'stroke-width':2.5,'stroke-linejoin':'round'},cg);el('text',{y:-30,'text-anchor':'middle','font-family':'Gluten','font-weight':800,'font-size':16,fill:INK},cg).textContent='N';
-const list=document.getElementById('placelist'), pins=[];
-PLACES.forEach((p,i)=>{
-  const g=el('g',{class:'pin'+(p.found?' found':''),tabindex:0,role:'button','aria-label':p.n,transform:`translate(${p.x},${p.y})`},m);
-  if(p.found)el('circle',{class:'ring',r:16,fill:'none',stroke:'#2fe0c6','stroke-width':4},g);
-  const d=el('g',{class:'dot'},g);
-  el('path',{d:'M0,0C-4,-8 -14,-14 -14,-24A14,14 0 1 1 14,-24C14,-14 4,-8 0,0Z',fill:p.found?'#2fe0c6':'#ffe08a',stroke:INK,'stroke-width':3,'stroke-linejoin':'round'},d);
-  el('text',{y:-18,'text-anchor':'middle','font-family':'Nunito','font-weight':800,'font-size':15,fill:INK},d).textContent=i+1;
-  el('circle',{class:'hit',r:22,cy:-18},g);
-  const li=document.createElement('li'),b=document.createElement('button');b.type='button';
-  const n=document.createElement('span');n.className='n';n.textContent=i+1;
-  const t=document.createElement('span');const s=document.createElement('strong');s.textContent=p.n;const dd=document.createElement('span');dd.className='d';dd.textContent=p.d;t.append(s,dd);
-  b.append(n,t);li.appendChild(b);list.appendChild(li);
-  const on=()=>{pins.forEach(q=>{q.g.classList.remove('on');q.b.classList.remove('on')});g.classList.add('on');b.classList.add('on')};
-  g.addEventListener('mouseenter',on);g.addEventListener('focus',on);g.addEventListener('click',on);
-  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();on();b.focus()}});
-  b.addEventListener('mouseenter',on);b.addEventListener('focus',on);b.addEventListener('click',on);
-  pins.push({g,b});
-});
-pins[0].g.classList.add('on');pins[0].b.classList.add('on');
-}
-</script>
 
 <script type="module" src="world.js"></script>
 <script>setTimeout(()=>document.getElementById('sndtip')?.classList.add('gone'),9000)</script>
