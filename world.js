@@ -603,13 +603,20 @@ loadModel('burrow.json', gltf => {
 });
 loadModel('bridge.json', gltf => {
   const p = BRIDGE, tg = riverOut.getTangentAt(BRIDGE_U), nx = -tg.z, nz = tg.x;
-  const b = gltf.scene; b.position.set(p.x, groundY(p.x, p.z) + .02, p.z); b.rotation.y = Math.atan2(-nz, nx); toonify(b); scene.add(b);
+  const b = gltf.scene; b.position.set(p.x, groundY(p.x, p.z) + .02, p.z); b.rotation.y = Math.atan2(-nz, nx); toonify(b); scene.add(b); addDeck(b);
   bridgeAt.set(p.x, 0, p.z);
 });
 const bridgeAt = new THREE.Vector3(1e3, 0, 1e3);
+// bridge decks: walkers follow the arch instead of the ground (planks run along the model's local X, -2.2..2.2, top ~.4 at the ends to ~1 in the middle)
+const decks = [];
+const addDeck = o => { const th = o.rotation.y; decks.push({x: o.position.x, z: o.position.z, y: o.position.y, ax: Math.cos(th), az: -Math.sin(th)}); };
+const walkY = (x, z) => { let y = groundY(x, z);
+  for (const d of decks) { const dx = x - d.x, dz = z - d.z, s = dx * d.ax + dz * d.az, w = -dx * d.az + dz * d.ax; if (Math.abs(w) > .85 || Math.abs(s) > 2.6) continue;
+    const u = Math.abs(s), top = u < 2.2 ? .4 + .6 * (1 - (u / 2.2) ** 2) : .4 * (1 - (u - 2.2) / .4); y = Math.max(y, d.y + top); }
+  return y; };
 // second bridge, where the west road to the village crosses the river (own copy of the model, long axis along its local X)
 loadModel('bridge.json', gltf => { const b2 = gltf.scene, ax = BWN.x - BWS.x, az = BWN.z - BWS.z;
-  b2.position.set(BRIDGE2.x, groundY(BRIDGE2.x, BRIDGE2.z) + .02, BRIDGE2.z); b2.rotation.y = Math.atan2(-az, ax); toonify(b2); scene.add(b2); });
+  b2.position.set(BRIDGE2.x, groundY(BRIDGE2.x, BRIDGE2.z) + .02, BRIDGE2.z); b2.rotation.y = Math.atan2(-az, ax); toonify(b2); scene.add(b2); addDeck(b2); });
 const ducks = [];
 loadModel('duck.json', gltf => {
   toonify(gltf.scene, {line: .8});
@@ -1169,7 +1176,7 @@ const updatePlanted = dt => {
     if (moving) { const st = Math.min(d, dt * (r.fleeT > 0 ? 3 : 1.1)); r.x += dx / d * st; r.z += dz / d * st; const ty = Math.atan2(dx, dz); r.yaw += Math.atan2(Math.sin(ty - r.yaw), Math.cos(ty - r.yaw)) * Math.min(1, dt * 6); }
     else if (r.idle <= 0) r.idle = R(2, 6);
     r.hop = Math.max(0, r.hop - dt * 2.2);
-    const y = groundY(r.x, r.z) + Math.sin(Math.min(1, r.hop) * Math.PI) * .45;
+    const y = walkY(r.x, r.z) + Math.sin(Math.min(1, r.hop) * Math.PI) * .45;
     r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); settle(r, moving, r.fleeT > 0 ? 2.6 : 1.25); tripPose(r.o, r.tripT || 0);
     r.tag.position.set(r.x, y + 1.08, r.z);
     r.tag.material.opacity = THREE.MathUtils.clamp((40 - camera.position.distanceTo(r.o.position)) / 10, 0, 1); r.tag.visible = renderPass.scene === scene;
@@ -1524,7 +1531,7 @@ const frame = time => {
     const sp = (reduce ? .4 : 1) * g.speed * (g.fleeT > 0 ? 2.4 : 1), step = moving ? Math.min(d, sp * dt) : 0;
     if (d > 1e-4) { g.x += dx / d * step; g.z += dz / d * step; }
     g.hop = Math.max(0, g.hop - dt * 1.8);
-    g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
+    g.o.position.set(g.x, walkY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
     settle(g, moving, Math.max(.4, step / Math.max(dt, 1e-3) / 1.6)); tripPose(g.o, g.tripT || 0);
   }
   if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
@@ -1590,4 +1597,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, bridges: () => [BRIDGE, BRIDGE2, BWS, BWN, BRIDGE2_U].map(v => v.x !== undefined ? [+v.x.toFixed(1), +v.z.toFixed(1)] : v), funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};
+if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, deckTest: () => { const g = gnomes.find(q => q.o.visible) || gnomes[0]; g.o.visible = true; g.x = BRIDGE.x; g.z = BRIDGE.z; g.route = [BRIDGE.clone()]; g.ri = 0; g.idle = 5; return [g.x, g.z, +walkY(g.x, g.z).toFixed(2), +groundY(g.x, g.z).toFixed(2)]; }, bridges: () => [BRIDGE, BRIDGE2, BWS, BWN, BRIDGE2_U].map(v => v.x !== undefined ? [+v.x.toFixed(1), +v.z.toFixed(1)] : v), funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};

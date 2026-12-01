@@ -223,7 +223,7 @@ html.pv .tabbar{display:none}
 /* ---------- chrome ---------- */
 nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(4vw,14px)}
 .logo{display:flex;align-items:center;gap:8px;font:800 28px/1 Gluten,cursive;color:var(--paper);text-decoration:none;-webkit-text-stroke:2.5px var(--ink);paint-order:stroke fill;text-shadow:0 3px 0 var(--ink)}
-.logo svg{width:32px;height:32px;margin-top:-2px;filter:drop-shadow(0 2px 0 rgba(43,29,58,.85))}
+.logo svg.mark{width:auto;height:28px;filter:drop-shadow(0 2px 0 rgba(43,29,58,.9)) drop-shadow(0 0 1px rgba(43,29,58,.9))}
 nav ul{display:flex;gap:8px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
 .navr{display:flex;gap:8px;align-items:center}
 .sndwrap{position:relative}
@@ -332,7 +332,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 #loader{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--s2);transition:clip-path .9s cubic-bezier(.7,0,.2,1)}
 #loader.done{clip-path:circle(0% at 50% 50%)}
 #loader .box{display:grid;justify-items:center;gap:14px;font:800 18px Nunito}
-#loader .spin{width:74px;height:74px;animation:wob 1s ease-in-out infinite}
+#loader .spin{width:150px;height:auto;animation:wob 1s ease-in-out infinite;filter:drop-shadow(0 3px 0 rgba(43,29,58,.9))}
 @keyframes wob{50%{transform:rotate(14deg) translateY(-6px)}}
 #loader .track{width:200px;height:16px;border:3px solid var(--ink);border-radius:999px;background:var(--paper);overflow:hidden}
 #loader .track i{display:block;height:100%;width:0;background:var(--teal);border-right:3px solid var(--ink);transition:width .2s}
@@ -369,7 +369,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 </svg>
 
 <div id="loader" aria-hidden="true"><div class="box">
-  <svg class="spin" viewBox="0 0 64 64"><g transform="rotate(45 32 32)" fill="#fff"><path d="M32 3 36 9.5V38H28V9.5Z"/><rect x="18" y="38.5" width="28" height="5" rx="2.5"/><rect x="29.5" y="44.5" width="5" height="10" rx="1.5"/><circle cx="32" cy="58.5" r="3.6"/></g></svg>
+  <svg class="spin mark" viewBox="0 0 116 40" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="6.5" stroke-linejoin="miter" stroke-miterlimit="8"><path d="M3 5 15.5 35 28 5"/><path d="M35 35 47.5 5 60 35"/><path d="M37 25.5H58" stroke-width="4.5"/><path d="M86 5H68V35H86M68 20H83"/><path d="M94 5V35H112"/></g></svg>
   <div class="track"><i id="lbar"></i></div>
   <span id="ltext">Waking up the valley</span>
 </div></div>
@@ -477,7 +477,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 <canvas id="gl" aria-label="A cartoon sword with a gold guard and a glowing teal gem"></canvas>
 
 <nav>
-  <a class="logo" href="#top" data-to="#top"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(45 32 32)" fill="#fff"><path d="M32 3 36 9.5V38H28V9.5Z"/><rect x="18" y="38.5" width="28" height="5" rx="2.5"/><rect x="29.5" y="44.5" width="5" height="10" rx="1.5"/><circle cx="32" cy="58.5" r="3.6"/></g></svg>Vael</a>
+  <a class="logo" href="#top" data-to="#top" aria-label="Vael home"><svg class="mark" viewBox="0 0 116 40" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="6.5" stroke-linejoin="miter" stroke-miterlimit="8"><path d="M3 5 15.5 35 28 5"/><path d="M35 35 47.5 5 60 35"/><path d="M37 25.5H58" stroke-width="4.5"/><path d="M86 5H68V35H86M68 20H83"/><path d="M94 5V35H112"/></g></svg></a>
   <div class="navr">
   <ul>
     <li><a class="pill ipill" href="#top" data-cat="shirts"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 10l-14 8 6 12 6-3v27h24V27l6 3 6-12-14-8c-2 5-6 7-10 7s-8-2-10-7z" fill="#fff6e6" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/></svg>Shirts</a></li>
