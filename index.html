@@ -357,6 +357,39 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
   .drift,.bug,#stars .tw,#loader .spin,.hint i::after{animation:none}
   h1.title{filter:none}
 }
+
+/* ---------------- phones: calmer layout (scene up top, small cards at the bottom, no tab bar) ---------------- */
+.shoppill,.lshort{display:none}
+@media(max-width:700px){
+  .tabbar,html.pv .tabbar{display:none!important}
+  .shoppill{display:inline-flex;background:var(--butter)}
+  .lfull{display:none}.lshort{display:inline}
+  .sec,.sec.r,.sec.c{padding:0 14px max(18px,env(safe-area-inset-bottom));align-items:flex-end}
+  .sec .card{max-width:none;width:100%;padding:16px 18px;border-radius:22px;box-shadow:0 6px 0 var(--ink)}
+  .sec .card h2{font-size:25px;line-height:1.08;margin-bottom:8px}
+  .sec .card p,.sec .card li{font-size:14.5px;line-height:1.45}
+  .sec .card .tag{font-size:11px;padding:2px 9px;margin-bottom:6px}
+  .steps{margin:4px 0 6px}.steps li{margin-bottom:3px}
+  .stats .statrow:nth-of-type(n+4),.stats .flavor{display:none}
+  .stats .statrow{margin:4px 0}
+  .slist li:not(.now) span:not(.n){display:none}.slist li{padding:6px 8px}
+  .cats{gap:8px;margin-top:10px}.cats button{padding:6px 8px}.cats svg{width:30px;height:30px}.cats b{font-size:14px}.cats small{display:none}
+  /* hero: title on top, valley in the middle, one big button at the bottom */
+  .hero{align-items:stretch!important;padding:78px 16px max(22px,env(safe-area-inset-bottom))!important}
+  .hero .inner{display:flex;flex-direction:column;min-height:calc(100svh - 100px);width:100%}
+  .hero h1.title{font-size:66px;margin:6px 0 8px}
+  .hero .tag{font-size:11px;align-self:flex-start}
+  .hero .lede{font-size:15px;padding:9px 13px;margin:0;max-width:26ch;border-width:2.5px;box-shadow:0 4px 0 var(--ink)}
+  .hero .row{margin-top:auto;flex-direction:column;align-items:stretch;gap:8px}
+  .hero .row .btn{justify-content:center;min-height:54px;font-size:18px}
+  .hero .row .btn.alt{background:none;border:0;box-shadow:none;min-height:30px;font-size:15px;text-decoration:underline;text-underline-offset:3px;color:var(--paper);text-shadow:0 2px 0 var(--ink)}
+  .hint{display:none}
+  #denexit,#dencart{bottom:22px}
+  #toast{bottom:24px}
+  footer{padding-bottom:24px}
+  nav{padding:10px 12px}
+  nav .pill{min-height:40px}
+}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -486,6 +519,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <li><a class="pill ipill" href="#top" data-cat="hoodies"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 12c0-6 16-6 16 0l14 8 4 30h-8l-3-20v26H17V30l-3 20H6l4-30z" fill="#9b6cf0" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/></svg>Hoodies</a></li>
     <li><a class="pill ipill" href="#top" data-cat="socks"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h14v30l12 8c4 3 2 12-6 12H26c-6 0-8-6-6-10z" fill="#f6c445" stroke="#2b1d3a" stroke-width="5" stroke-linejoin="round"/><path d="M22 15h14" stroke="#e2475b" stroke-width="6"/></svg>Socks</a></li>
   </ul>
+  <a class="pill shoppill" href="#top" data-shop>Shop</a>
   <a class="pill cartpill" href="#top" data-cart aria-label="Cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.3 11.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8z" fill="#f6c445" stroke="#2b1d3a" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="#2b1d3a" stroke-width="2.2" stroke-linecap="round"/></svg><span class="cc zero" data-ccount>0</span></a>
   <div class="sndwrap"><button class="pill snd" id="snd" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="3" height="6" rx="1.5"/><rect x="8.5" y="5" width="3" height="14" rx="1.5"/><rect x="14" y="8" width="3" height="8" rx="1.5"/><rect x="19.5" y="10" width="2.5" height="4" rx="1.2"/></svg><span>Sound off</span></button>
   <div class="tip" id="sndtip">Turn the sound on for the full valley</div></div>
@@ -497,7 +531,7 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <div class="inner">
       <span class="tag drop rv">Season 01 is out now</span>
       <h1 class="title" aria-label="Vael"><span>V</span><span>a</span><span>e</span><span>l</span></h1>
-      <p class="lede bubble rv">Cosy clothes, made by gnomes in a burrow. Every order plants a little gnome in the valley, wearing what you bought.</p>
+      <p class="lede bubble rv"><span class="lfull">Cosy clothes, made by gnomes in a burrow. Every order plants a little gnome in the valley, wearing what you bought.</span><span class="lshort">Cosy clothes made by gnomes. Every order plants one in the valley.</span></p>
       <div class="row rv">
         <a class="btn" href="#top" data-shop>Step inside the shop</a>
         <a class="btn alt" href="#gem" data-to="#gem">How it works</a>

@@ -792,19 +792,37 @@ addEventListener('click', e => {
   if (e.target.closest('a,button,input,.card,nav,#denui,#pview,#cartui,#checkout,#sizeui')) return;
   if (mode === 'den') { if (pviewOpen) return; if (denHover) openHot(denHover); else if (denOpen) closeCard(); return; }
   if (mode !== 'valley') return;
+  // aim at where the click/tap actually landed (a phone tap never sends a pointermove first, so ptr could be stale)
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  { const d = duckAt(); if (d) { d.hop = 1; sfx.quack(); bubble.textContent = DUCK_SAYS[Math.floor(Math.random() * DUCK_SAYS.length)]; bubbleG = d; bubbleT = 1.5; bubble.classList.add('on'); return; } }
-  if (moose.o && ray.intersectObjects(moose.meshes, false).length && Math.random() < 1 / 6) { sneezeMoose(); return; }
-  if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
-  const rr = plantedAt(); if (rr) { pokePlanted(rr); return; }
-  const g = gnomeAt();
+  // exact hits first; failing that, the nearest critter on screen within a finger's width
+  let hit = null; { const d = duckAt(); if (d) hit = {k: 'd', r: d}; }
+  if (!hit && moose.o && ray.intersectObjects(moose.meshes, false).length) hit = {k: 'm'};
+  if (!hit) { const r = plantedAt(); if (r) hit = {k: 'p', r}; }
+  if (!hit) { const g = gnomeAt(); if (g) hit = {k: 'g', r: g}; }
+  if (!hit) hit = tapPick(e.clientX, e.clientY, (e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches) ? 46 : 20);
+  ray.setFromCamera(ptr, camera);
+  { const d = hit && hit.k === 'd' ? hit.r : null; if (d) { d.hop = 1; sfx.quack(); bubble.textContent = DUCK_SAYS[Math.floor(Math.random() * DUCK_SAYS.length)]; bubbleG = d; bubbleT = 1.5; bubble.classList.add('on'); return; } }
+  if (hit && hit.k === 'm' && Math.random() < 1 / 6) { sneezeMoose(); return; }
+  if (hit && hit.k === 'm') { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
+  if (hit && hit.k === 'p') { pokePlanted(hit.r); return; }
+  const g = hit && hit.k === 'g' ? hit.r : null;
   if (g && Math.random() < .1) { g.hop = 1; g.look = 0; g.idle = 0; bubble.textContent = SCARED[Math.floor(Math.random() * SCARED.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     scare(g.o, g.yaw, (x, z) => { g.route.splice(g.ri, 0, new THREE.Vector3(x, 0, z)); g.fleeT = 1.6; }); return; }
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
-  if (hoverBurrow) { enterDen(); return; }
-  if (hoverGem) poke();
+  if (hoverBurrow || (burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length)) { enterDen(); return; }
+  if (hoverGem || (gems.length && ray.intersectObjects(gems, false).length)) poke();
 });
+const tapV = new THREE.Vector3();
+const tapPick = (cx, cy, rad) => { let best = null, bd = rad;
+  const test = (o, up, k, r) => { o.getWorldPosition(tapV); tapV.y += up; tapV.project(camera); if (tapV.z > 1) return;
+    const d = Math.hypot((tapV.x * .5 + .5) * innerWidth - cx, (-tapV.y * .5 + .5) * innerHeight - cy); if (d < bd) { bd = d; best = {k, r}; } };
+  for (const g of gnomes) if (g.o.visible) test(g.o, .35, 'g', g);
+  for (const r of planted) test(r.o, .35, 'p', r);
+  for (const d of ducks) test(d.o, .15, 'd', d);
+  if (moose.o) test(moose.o, .9, 'm', null);
+  return best; };
 
 
 /* ---------------- silly bits: trips, duck pokes, moose sneezes, gnome party ---------------- */
@@ -848,7 +866,7 @@ const KEYS = [ // camera position, look target, sword tilt, sword spin (half tur
   {p: [0, 3.75, 5.1],    t: [0, 2.6, 0],      tilt: -HP,  spin: 6},   // engrave
   {p: [-.6, 2.7, 10.5],  t: [1.9, 4.6, 0],    tilt: 0,    spin: 8}    // night
 ];
-const MOB = [{k: 1.3, dy: .75}, {k: 1.55, dy: -1.7}, {k: 1.6, dy: -.42}, {k: 1.55, dy: -1.7}, {k: 1, dy: 0}, {k: 2.6, dy: -2.4}, {p: [0, 3.6, 12.5], t: [0, 1.75, 0]}];
+const MOB = [{k: 1.95, dy: .1}, {k: 2.4, dy: -2.0}, {k: 3.4, dy: -1.1}, {k: 2.4, dy: -2.0}, {k: 1, dy: 0}, {k: 3.1, dy: -2.6}, {p: [0, 3.6, 13.5], t: [0, 1.2, 0]}];   // phones: pulled back so the sword sits in the scene, subject in the top half above the card
 const fit = v => [v[0] * SC, SWORD.y + (v[1] - 3.1) * SC, v[2] * SC];
 const keyFor = (i, narrow) => { const k = keyRaw(i, narrow); return i === 4 ? k : {...k, p: fit(k.p), t: fit(k.t)}; };
 const keyRaw = (i, narrow) => {
@@ -1600,4 +1618,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, deckTest: () => { const g = gnomes.find(q => q.o.visible) || gnomes[0]; g.o.visible = true; g.x = BRIDGE.x; g.z = BRIDGE.z; g.route = [BRIDGE.clone()]; g.ri = 0; g.idle = 5; return [g.x, g.z, +walkY(g.x, g.z).toFixed(2), +groundY(g.x, g.z).toFixed(2)]; }, bridges: () => [BRIDGE, BRIDGE2, BWS, BWN, BRIDGE2_U].map(v => v.x !== undefined ? [+v.x.toFixed(1), +v.z.toFixed(1)] : v), funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};
+if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, gnomeScreen: () => { for (const g of [...planted, ...gnomes.filter(q => q.o.visible)]) { g.o.getWorldPosition(tapV); tapV.y += .35; tapV.project(camera); const x = (tapV.x * .5 + .5) * innerWidth, y = (-tapV.y * .5 + .5) * innerHeight; if (tapV.z < 1 && x > 20 && x < innerWidth - 20 && y > 120 && y < innerHeight - 160) return [x, y, tapV.z]; } return [-1, -1, 2]; }, deckTest: () => { const g = gnomes.find(q => q.o.visible) || gnomes[0]; g.o.visible = true; g.x = BRIDGE.x; g.z = BRIDGE.z; g.route = [BRIDGE.clone()]; g.ri = 0; g.idle = 5; return [g.x, g.z, +walkY(g.x, g.z).toFixed(2), +groundY(g.x, g.z).toFixed(2)]; }, bridges: () => [BRIDGE, BRIDGE2, BWS, BWN, BRIDGE2_U].map(v => v.x !== undefined ? [+v.x.toFixed(1), +v.z.toFixed(1)] : v), funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};
