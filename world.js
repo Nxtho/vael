@@ -541,11 +541,11 @@ loadModel('burrow.json', gltf => {
   { const w = .98, h = .4, r = .1, sh = new THREE.Shape(); sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
     sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
     const geo = new THREE.ExtrudeGeometry(sh, {depth: .06, bevelEnabled: true, bevelThickness: .015, bevelSize: .015, bevelSegments: 2, curveSegments: 6});
-    const sign = new THREE.Mesh(geo, toon(0xf6c445)); sign.position.set(0, 2.08, .1); sign.castShadow = true; b.add(sign); outline(sign, 0, 1.1);
+    const sign = new THREE.Mesh(geo, toon(0xf6c445)); sign.position.set(0, 2.25, .03); sign.castShadow = true; b.add(sign); outline(sign, 0, 1.1);
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 208; g.fillStyle = '#2b1d3a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 150px Gluten, cursive'; g.fillText('SHOP', 256, 112);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-    const txt = new THREE.Mesh(new THREE.PlaneGeometry(.86, .35), new THREE.MeshBasicMaterial({map: tx, transparent: true, depthWrite: false})); txt.position.set(0, 2.08, .185); txt.renderOrder = 2; b.add(txt);
-    for (const x of [-.36, .36]) { const nail = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), toon(0x3a2f4a)); nail.position.set(x, 2.21, .18); b.add(nail); }
+    const txt = new THREE.Mesh(new THREE.PlaneGeometry(.86, .35), new THREE.MeshBasicMaterial({map: tx, transparent: true, depthWrite: false})); txt.position.set(0, 2.25, .115); txt.renderOrder = 2; b.add(txt);
+    for (const x of [-.36, .36]) { const nail = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), toon(0x3a2f4a)); nail.position.set(x, 2.38, .11); b.add(nail); }
     burrowMeshes.push(sign, txt); }
   b.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; burrowGlass.push(o.material); } });
 });
