@@ -390,6 +390,38 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
   nav{padding:10px 12px}
   nav .pill{min-height:40px}
 }
+
+/* ---------------- phones, round 2: centred, no boxes, text straight on the scene over a soft fade ---------------- */
+@media(max-width:700px){
+  .sec{position:relative;z-index:0;justify-content:center!important;text-align:center}
+  .sec:not(.hero)::before{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(32,22,44,.72),rgba(32,22,44,.38) 55%,rgba(32,22,44,0));pointer-events:none;z-index:-1}
+  .sec .card{background:none!important;border:0!important;box-shadow:none!important;padding:0 6px!important;text-align:center;margin:0 auto;max-width:340px!important}
+  .sec .card::before,.sec .card::after{display:none!important}
+  .sec .card header{display:block}.sec .card .rar{display:none}
+  .sec .card .tag{display:inline-block;margin:0 auto 8px}
+  .sec .card h2{color:var(--paper);font-size:30px;text-shadow:0 3px 0 var(--ink),0 0 14px rgba(32,22,44,.6);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;margin-bottom:8px}
+  .sec .card p{color:var(--paper);font-weight:700;font-size:15px;text-shadow:0 2px 0 rgba(32,22,44,.9),0 0 10px rgba(32,22,44,.6);max-width:30ch;margin-left:auto;margin-right:auto}
+  .sec .card p b{color:var(--butter)}
+  .steps,.stats .statrow,.stats .flavor,.slist,#gem .small~*{display:none!important}
+  .cats{grid-template-columns:1fr 1fr;max-width:320px;margin:12px auto 0}
+  .cats button{background:var(--paper);justify-content:center}
+  .field{justify-content:center;max-width:320px;margin:10px auto 0}
+  .sec .card .btn{margin:6px auto 0}
+  .count{color:var(--paper)}
+  /* hero: everything centred */
+  .hero .inner{align-items:center;text-align:center}
+  .hero .tag{align-self:center}
+  .hero h1.title{font-size:72px;margin:8px 0 4px}
+  .hero .lede{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:var(--paper);font-size:16px;max-width:24ch;text-shadow:0 2px 0 var(--ink),0 0 10px rgba(32,22,44,.55)}
+  .hero .lede::before,.hero .lede::after{display:none!important}
+  .hero .row{width:100%;max-width:340px;align-self:center}
+}
+
+@media(max-width:700px){
+  .sec{padding-bottom:max(34px,env(safe-area-inset-bottom))!important}
+  .hero .lede,.sec .card p{text-shadow:0 2px 0 #20162c,1.5px 0 0 #20162c,-1.5px 0 0 #20162c,0 -1.5px 0 #20162c,0 0 12px rgba(32,22,44,.7)!important}
+  #legend .card > p{display:none}
+}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
