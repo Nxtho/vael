@@ -561,6 +561,21 @@ addSmoke([CHIM]);
 const lantern = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false}));
 lantern.position.copy(burLocal(-1.25 * BUR.k, 1.22 * BUR.k, BUR.cut + .75 * BUR.k)); lantern.scale.setScalar(1.6); scene.add(lantern);
 const villageGlass = []; const smokeSources = [];
+// big storybook sign on top of the burrow hill so the shop reads from across the valley
+const signTex2 = () => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 288;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  let f = 150; g.font = `800 ${f}px Gluten, cursive`; while (g.measureText('The Burrow Shop').width > 930) { f -= 4; g.font = `800 ${f}px Gluten, cursive`; }
+  g.lineWidth = 14; g.strokeStyle = '#f6c445'; g.strokeText('The Burrow Shop', 512, 118); g.fillStyle = '#2b1d3a'; g.fillText('The Burrow Shop', 512, 118);
+  g.font = '800 46px Nunito, sans-serif'; g.fillStyle = '#7a4bd1'; g.fillText('VAEL  ·  SEASON 01  ·  COME ON IN', 512, 228);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+let signMeshes = [];
+loadModel('shopsign.json', gltf => {
+  const sg = gltf.scene; signMeshes = toonify(sg, {line: 1.2, skip: /^(Tiny|Flag)/});
+  sg.traverse(o => { if (o.isMesh && o.material.name === 'SignGlass' && !villageGlass.includes(o.material)) { o.material.emissive = new THREE.Color(0xffb347); o.material.emissiveIntensity = 0; villageGlass.push(o.material); } });
+  const at = burLocal(-2.4, 0, 2.2); at.y = groundY(at.x, at.z) - .2;
+  sg.position.copy(at); sg.rotation.y = BUR.yaw - .32; sg.scale.setScalar(1.12); scene.add(sg);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 1.4), new THREE.MeshBasicMaterial({map: signTex2(), transparent: true, depthWrite: false})); face.position.set(0, 2.2, .215); face.renderOrder = 2; sg.add(face); signMeshes.push(face);
+});
 loadModel('village2.json', gltf => {
   toonify(gltf.scene, {line: 1.1});
   const T = {}; gltf.scene.traverse(o => { if (/^(Cottage_[A-D]|Well|Lantern|WashLine|Garden|Cart)$/.test(o.name)) T[o.name] = o;
@@ -1391,7 +1406,7 @@ const frame = time => {
   if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
     bubble.style.transform = `translate(${(_v.x * .5 + .5) * innerWidth}px, ${(-_v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`; if (bubbleT <= 0) bubble.classList.remove('on'); }
   if (mode === 'valley' && t % .2 < dt) { const hg = gnomeAt(); hoverGnome = hg; document.body.classList.toggle('hovergnome', !!hg);
-    const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
+    const hb = !hg && burrowMeshes.length && ray.intersectObjects(signMeshes.length ? burrowMeshes.concat(signMeshes) : burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = 'Step inside the shop'; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
   updateMoose(dt); updatePlanted(dt); if (pviewOpen) renderProduct(dt);
