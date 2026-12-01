@@ -37,7 +37,7 @@ const canvas = $('#gl');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'}); }
 catch (e) { document.body.classList.add('ready'); $('#loader').classList.add('done'); throw e; }
-const MAXDPR = Math.min(devicePixelRatio, 2); let DPR = MAXDPR;
+const MAXDPR = Math.min(devicePixelRatio, 1.5); let DPR = MAXDPR;
 renderer.setPixelRatio(DPR); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -48,7 +48,7 @@ const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .05, 90
 
 const hemi = new THREE.HemisphereLight(0xffe0e8, 0x6fae78, 1.15); scene.add(hemi);
 const sunL = new THREE.DirectionalLight(0xfff0d0, 2.3); scene.add(sunL); scene.add(sunL.target);
-sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048);
+sunL.castShadow = true; sunL.shadow.mapSize.set(1536, 1536);
 Object.assign(sunL.shadow.camera, {left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160});
 sunL.shadow.bias = -.0006; sunL.shadow.normalBias = .04;
 const rimL = new THREE.DirectionalLight(0xff9fb0, 1.0); rimL.position.set(30, 20, -40); scene.add(rimL);
@@ -304,7 +304,7 @@ onKit(() => { kitInstanced('Pine_A', pineSpots.filter((_, i) => i % 3), () => R(
 
 /* ---------------- grass + flowers (instanced, swaying) ---------------- */
 const grassSpots = [];
-const GN = narrowQ() ? 5000 : 10000;
+const GN = narrowQ() ? 3500 : 6500;
 { let g = 0; while (grassSpots.length < GN && g++ < GN * 12) {
   const near = grassSpots.length < GN * .72, a = R(0, 6.283), d = near ? Math.sqrt(R(4, 900)) : Math.sqrt(R(900, 3200)), x = Math.sin(a) * d, z = -Math.cos(a) * d;
   if (Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.7 || (z > 7.5 && Math.abs(x) < 8) || riverDist(x, z) < 1.75 || pathDist(x, z) < .8 || Math.hypot(x - DOOR.x, z - DOOR.z) < 2.2) continue; grassSpots.push([x, groundY(x, z), z]); } }
@@ -462,16 +462,18 @@ onKit(() => {
 });
 
 /* ---------------- petals in the wind ---------------- */
-const PN = reduce ? 0 : 140;
-const petalGeo = new THREE.PlaneGeometry(.16, .1);
+const PN = reduce ? 0 : 45;
+// leaf shape: pointed oval with a little stem
+const leafShape = new THREE.Shape(); leafShape.moveTo(0, -.1); leafShape.quadraticCurveTo(.075, -.02, 0, .11); leafShape.quadraticCurveTo(-.075, -.02, 0, -.1); leafShape.lineTo(.006, -.135); leafShape.lineTo(-.004, -.1);
+const petalGeo = new THREE.ShapeGeometry(leafShape, 6);
 const petals = new THREE.InstancedMesh(petalGeo, new THREE.MeshBasicMaterial({side: THREE.DoubleSide, fog: false}), Math.max(PN, 1));
 petals.frustumCulled = false; petals.count = PN; if (PN) scene.add(petals);
 const pData = [];
-const pCols = [0xffb3c4, 0xfff1c9, 0xffd0dc].map(c => new THREE.Color(c));
-for (let i = 0; i < PN; i++) { pData.push({p: new THREE.Vector3(R(-30, 30), R(1, 12), R(-30, 15)), r: new THREE.Euler(R(0, 6), R(0, 6), R(0, 6)), w: R(.6, 1.4), s: R(.7, 1.4)}); petals.setColorAt(i, pCols[i % 3]); }
+const pCols = [0x7cb85a, 0xa8c35a, 0x5e9e4a, 0xe0a33c, 0xc9773a, 0xb9c45a].map(c => new THREE.Color(c));
+for (let i = 0; i < PN; i++) { pData.push({p: new THREE.Vector3(R(-30, 30), R(1, 12), R(-30, 15)), r: new THREE.Euler(R(0, 6), R(0, 6), R(0, 6)), w: R(.6, 1.4), s: R(1.2, 1.9)}); petals.setColorAt(i, pCols[i % pCols.length]); }
 
 /* ---------------- fireflies ---------------- */
-const FN = 90, fPos = new Float32Array(FN * 3), fBase = [];
+const FN = 50, fPos = new Float32Array(FN * 3), fBase = [];
 for (let i = 0; i < FN; i++) { const x = R(-28, 28), z = R(-30, 14); fBase.push([x, groundY(x, z) + R(.4, 3), z, R(0, 6)]); }
 const ffGeo = new THREE.BufferGeometry(); ffGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,200,1)'); r.addColorStop(.3, 'rgba(255,240,120,.7)'); r.addColorStop(1, 'rgba(255,240,120,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); return t; })();
@@ -582,10 +584,10 @@ const flock = (file, flocks, scale, speed, line = .9) => loadModel(file, gltf =>
       birds.push({o: b, f, a: a0 - i * .09 * Math.sign(f.w), dx: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (f.gap || 1.6), dy: R(-.5, .5), ph: R(0, 6)});
     } });
 });
-flock('bird.json', [{c: [-6, 12, -20], r: 26, w: .16, n: 3, gap: 1}, {c: [-30, 20, -70], r: 40, w: .08, n: 3, gap: 1}], [.5, .62], [1.2, 1.7], .55);
-flock('robin.json', [{c: [0, 8.5, -4], r: 14, w: .2, n: 3, gap: 1}, {c: [18, 11, -30], r: 18, w: -.14, n: 2, gap: 1}], [.5, .62], [1.3, 1.8], .55);
-flock('finch.json', [{c: [-4, 6.5, -8], r: 9, w: -.32, n: 5, gap: .7}, {c: [12, 9, -18], r: 11, w: .28, n: 4, gap: .7}], [.5, .6], [1.8, 2.4], .5);
-flock('gull.json', [{c: [-20, 24, -30], r: 42, w: .07, n: 3, gap: 2.2}, {c: [30, 28, -10], r: 36, w: -.06, n: 2, gap: 2.2}], [.72, .85], [.6, .8], .7);
+flock('bird.json', [{c: [-30, 20, -70], r: 40, w: .06, n: 3, gap: 1}], [.5, .62], [1.2, 1.7], .55);
+flock('robin.json', [{c: [18, 11, -30], r: 18, w: -.1, n: 2, gap: 1}], [.5, .62], [1.3, 1.8], .55);
+flock('finch.json', [{c: [12, 9, -18], r: 11, w: .2, n: 3, gap: .7}], [.5, .6], [1.8, 2.4], .5);
+flock('gull.json', [{c: [-20, 24, -30], r: 42, w: .05, n: 2, gap: 2.2}], [.72, .85], [.6, .8], .7);
 let burrowGlass = [];
 loadModel('burrow.json', gltf => {
   const b = gltf.scene; b.position.copy(burLocal(0, 0, BUR.cut - .05)); b.rotation.y = BUR.yaw; b.scale.setScalar(BUR.k); burrowMeshes = toonify(b); scene.add(b);
@@ -713,7 +715,7 @@ const nearFlowers = flowerSpots.filter(([x, , z]) => Math.hypot(x, z) < 14 && z 
 const pickFlower = () => nearFlowers.length ? nearFlowers[Math.floor(Math.random() * nearFlowers.length)] : [R(-6, 6), 0, R(-6, 2)];
 loadModel('bee.json', gltf => {
   toonify(gltf.scene, {shadows: false, line: .45});
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 6; i++) {
     const b = gltf.scene.clone(true); b.scale.setScalar(R(.38, .48)); scene.add(b);
     const f = pickFlower(); const mx = playAll(b, gltf.animations, R(2.6, 3.4), R(0, 1));
     bees.push({o: b, c: new THREE.Vector3(f[0], f[1] + .55, f[2]), to: new THREE.Vector3(), a: R(0, 6), w: R(1.6, 2.6) * (i % 2 ? 1 : -1), r: R(.35, .9), t: R(0, 4), prev: new THREE.Vector3()});
@@ -722,7 +724,7 @@ loadModel('bee.json', gltf => {
 loadModel('butterfly.json', gltf => {
   toonify(gltf.scene, {shadows: false, line: .6});
   const cols = [0xff9fd2, 0x9fd8ff, 0xffe08a, 0xc9a7ff, 0xffb38a, 0xa8f0c0];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 5; i++) {
     const b = gltf.scene.clone(true);
     b.traverse(o => { if (o.isMesh && /FlyWing/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(cols[i % cols.length]); } });
     b.scale.setScalar(R(.55, .75)); scene.add(b); playAll(b, gltf.animations, R(.9, 1.3), R(0, 1));
@@ -913,6 +915,7 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerW
 composer.setPixelRatio(DPR);
 const renderPass = new RenderPass(scene, camera); composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .3, .5, .97); composer.addPass(bloom);
+{ const bs = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bs(Math.ceil(w / 2), Math.ceil(h / 2)); }   // bloom is soft anyway: half res is plenty and much cheaper
 const tiltH = new ShaderPass(HorizontalTiltShiftShader), tiltV = new ShaderPass(VerticalTiltShiftShader);   // miniature-style depth of field
 composer.addPass(tiltH); composer.addPass(tiltV);
 composer.addPass(new OutputPass());
@@ -928,7 +931,7 @@ const finishPass = new ShaderPass({
       c = mix(c, c * vec3(1.04, 1.0, .95), .6 - uNight * .6);  // warm grade by day
       c = mix(c, c * vec3(.9, .95, 1.12), uNight * .7);         // cool grade at night
       c *= 1. - smoothstep(.55, 1.15, r) * (.38 + uNight * .2); // vignette
-      c += (h(vUv * 900. + fract(uTime) * 61.) - .5) * .035;    // film grain
+      c += (h(vUv * 900. + fract(uTime) * 61.) - .5) * .012;    // film grain (light)
       gl_FragColor = vec4(c, 1.);
     }`
 });
@@ -1459,7 +1462,7 @@ const frame = time => {
   blob.material.opacity = (.18 - Math.min(drop, 9) * .015) * (1 - .4 * night);
 
   // wind gusts drive grass, trees and petals
-  wind = 1 + Math.max(0, Math.sin(t * .35)) ** 3 * 1.2 + Math.min(scrollV * .3, 1.2);
+  wind = 1 + Math.max(0, Math.sin(t * .25)) ** 3 * .55 + Math.min(scrollV * .12, .5);
   windTime += dt * (reduce ? .3 : .75 + wind * .3); U.uTime.value = windTime;
 
   if (halo) {
@@ -1471,8 +1474,8 @@ const frame = time => {
     pillar.material.opacity = (.14 + pulse * .06 + night * .4 + pokeT * .3) * Math.max(0, 1 - Math.abs(cur.tilt) / .9) * camNear;
     halo.material.opacity *= .35 + .65 * camNear;
     ring.material.opacity = .22 + pulse * .12 + night * .3; ring.scale.setScalar(1 + pulse * .08 + pokeT * .3);
-    sparkT -= dt; if (sparkT < 0 && !reduce) { sparkT = .3 + Math.random() * .45; _v.set((Math.random() - .5) * .5, (Math.random() * 1.9 - .1) - MID * S + .2, .15).applyMatrix4(bob.matrixWorld); spawn(_v); }
-    glintT += dt; if (glintT > 3.6 && !reduce) { glintT = 0; for (let i = 0; i < 3; i++) setTimeout(() => { _v.set(.08, .3 + i * .55 - MID * S + .5, .12).applyMatrix4(bob.matrixWorld); spawn(_v); }, i * 140); }
+    sparkT -= dt; if (sparkT < 0 && !reduce) { sparkT = 1.4 + Math.random() * 1.4; _v.set((Math.random() - .5) * .5, (Math.random() * 1.9 - .1) - MID * S + .2, .15).applyMatrix4(bob.matrixWorld); spawn(_v); }
+    glintT += dt; if (glintT > 8 && !reduce) { glintT = 0; for (let i = 0; i < 3; i++) setTimeout(() => { _v.set(.08, .3 + i * .55 - MID * S + .5, .12).applyMatrix4(bob.matrixWorld); spawn(_v); }, i * 140); }
     if (f > 1.5 && f < 2.5) { ray.setFromCamera(ptr, camera); hoverGem = ray.intersectObjects(gems, false).length > 0; } else hoverGem = false;
     document.body.classList.toggle('hovergem', hoverGem);
   }
@@ -1563,9 +1566,9 @@ const frame = time => {
   if (PN) {
     const cx = cur.t.x, cz = cur.t.z;
     for (let i = 0; i < PN; i++) { const d = pData[i];
-      d.p.x += (1.6 * wind + Math.sin(t * 1.3 + i) * .5) * d.w * dt; d.p.y += (Math.sin(t * 2 + i * 1.7) * .4 - .25) * dt; d.p.z += Math.cos(t * .9 + i) * .3 * dt;
-      if (d.p.x > cx + 26 || d.p.y < .2) { d.p.set(cx - 26 + R(0, 6), R(1.5, 12), cz + R(-24, 14)); }
-      d.r.x += dt * 2.1 * d.w; d.r.y += dt * 1.3; Q.setFromEuler(d.r); M4.compose(d.p, Q, Sv.setScalar(d.s)); petals.setMatrixAt(i, M4); }
+      d.p.x += (.55 * wind + Math.sin(t * .7 + i) * .35) * d.w * dt; d.p.y += (Math.sin(t * 1.1 + i * 1.7) * .18 - .32) * dt; d.p.z += Math.cos(t * .5 + i) * .15 * dt;   // leaves: slow fall, gentle sideways sway
+      if (d.p.y < .15 || Math.abs(d.p.x - cx) > 30 || Math.abs(d.p.z - cz) > 28) { d.p.set(cx + R(-24, 22), R(6, 12), cz + R(-22, 12)); }
+      d.r.x = Math.sin(t * 1.2 + i) * .9; d.r.z = Math.sin(t * .9 + i * 2.3) * .7; d.r.y += dt * .35 * d.w; Q.setFromEuler(d.r); M4.compose(d.p, Q, Sv.setScalar(d.s)); petals.setMatrixAt(i, M4); }
     petals.instanceMatrix.needsUpdate = true;
   }
   // fireflies
@@ -1584,7 +1587,7 @@ const frame = time => {
   // keep it smooth: drop resolution if frames are slow, raise it back when there's headroom
   perfT += dt; perfN++;
   if (perfT > 1.5) { const avg = perfT / perfN; perfT = perfN = 0;
-    if (avg > 1 / 42 && DPR > 1) setDPR(Math.max(1, DPR - .25));
+    if (avg > 1 / 50 && DPR > .75) setDPR(Math.max(.75, DPR - .25));
     else if (avg < 1 / 57 && DPR < MAXDPR) { if (++perfGood > 2) { setDPR(Math.min(MAXDPR, DPR + .25)); perfGood = 0; } } else perfGood = 0; }
   if (mode !== 'valley') stepMode(dt);
   if (mode === 'den' || mode === 'leavingOut') denFrame(dt, t);
