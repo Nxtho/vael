@@ -189,18 +189,23 @@ const BRIDGE_U = .14, BRIDGE = riverOut.getPointAt(BRIDGE_U);
 const BTAN = riverOut.getTangentAt(BRIDGE_U), BNRM = new THREE.Vector3(-BTAN.z, 0, BTAN.x);
 const BA = BRIDGE.clone().addScaledVector(BNRM, 2.9), BB = BRIDGE.clone().addScaledVector(BNRM, -2.9);
 const [BNORTH, BSOUTH] = BA.distanceTo(DOOR) < BB.distanceTo(DOOR) ? [BA, BB] : [BB, BA];
+// second bridge where the west road to the village crosses the river
+let BRIDGE2_U = .85; { let best = 1e9; for (let u = .6; u < .99; u += .002) { const q = riverIn.getPointAt(u), d = Math.hypot(q.x + 11.3, q.z + 11.2); if (d < best) { best = d; BRIDGE2_U = u; } } }
+const BRIDGE2 = riverIn.getPointAt(BRIDGE2_U), BTAN2 = riverIn.getTangentAt(BRIDGE2_U), BNRM2 = new THREE.Vector3(-BTAN2.z, 0, BTAN2.x);
+const BW1 = BRIDGE2.clone().addScaledVector(BNRM2, 2.9), BW2 = BRIDGE2.clone().addScaledVector(BNRM2, -2.9);
+const [BWS, BWN] = Math.hypot(BW1.x + 8.8, BW1.z + 3.4) < Math.hypot(BW2.x + 8.8, BW2.z + 3.4) ? [BW1, BW2] : [BW2, BW1];
 const YARD = burLocal(0, 0, BUR.cut + 2.4), FLAGP = burLocal(4.2, 0, BUR.cut + 2.9);
 const VC = new THREE.Vector3(-17, 0, -50);                       // the village, off in the distance
 const VG = [VC.x + (-8.8 - VC.x) / Math.hypot(-8.8 - VC.x, -3.4 - VC.z) * 9.5, VC.z + (-3.4 - VC.z) / Math.hypot(-8.8 - VC.x, -3.4 - VC.z) * 9.5];   // where the road meets the village ring
-const NODES = {D: [YARD.x, YARD.z], FLG: [FLAGP.x, FLAGP.z], M: [12.5, -23.7], V: VG, PN: [-2.2, -13.6], BN: [BNORTH.x, BNORTH.z], BS: [BSOUTH.x, BSOUTH.z],
+const NODES = {D: [YARD.x, YARD.z], FLG: [FLAGP.x, FLAGP.z], M: [12.5, -23.7], V: VG, PN: [-2.2, -13.6], BN: [BNORTH.x, BNORTH.z], BS: [BSOUTH.x, BSOUTH.z], BWS: [BWS.x, BWS.z], BWN: [BWN.x, BWN.z],
   H: [1.4, -2.8], P: [-2.6, -4.1], W: [-8.8, -3.4], FL: [-6.2, 3.3], F: [1.2, 4.5], FR: [6.6, 1.7]};
 // one loop round the pond (burrow, bridge, sword meadow, west, village, north road) plus the windmill spur
 const EDGES = [['D', 'M', [[9.6, -8.9], [13.6, -10.6], [15.4, -16.8]]], ['D', 'PN'], ['D', 'BN'], ['BN', 'BS'], ['BS', 'H'], ['H', 'P'], ['P', 'W'],
-  ['W', 'V', [[-11.4, -14], [-14.2, -27]]], ['PN', 'V', [[-5.6, -24], [-11, -35]]]];
+  ['W', 'BWS'], ['BWS', 'BWN'], ['BWN', 'V', [[-14.6, -27]]], ['PN', 'V', [[-5.6, -24], [-11, -35]]]];
 const EP = {}, ADJ = {}; let netPts = [];
 for (const [a, b, via = []] of EDGES) {
   const A = NODES[a], B = NODES[b], mid = [(A[0] + B[0]) / 2 + R(-.9, .9), (A[1] + B[1]) / 2 + R(-.9, .9)];
-  const pts = (a === 'BN' ? [A, B] : [A, ...(via.length ? via : [mid]), B]);
+  const pts = (a === 'BN' || a === 'BWS' ? [A, B] : [A, ...(via.length ? via : [mid]), B]);
   const c = curveOf(pts), sp = c.getSpacedPoints(Math.max(8, Math.round(c.getLength() * 1.6)));
   EP[a + '>' + b] = sp; EP[b + '>' + a] = [...sp].reverse();
   (ADJ[a] = ADJ[a] || []).push(b); (ADJ[b] = ADJ[b] || []).push(a);
@@ -324,28 +329,45 @@ const ribbon = (pts, width, lift, mat, both = true) => {
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
 };
 const offsetMat = (m, f) => { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = f; return m; };
-const riverU = {uTime: U.uTime, uLight: {value: 1}};
-const riverMat = offsetMat(new THREE.ShaderMaterial({uniforms: riverU, fog: false,
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform float uTime, uLight; varying vec2 vUv;
+// the river: ONE strip that does water in the middle and soft sandy banks that fade into the grass
+// (it used to be three stacked strips: sand, ink, water. they fought each other and the whole thing was culled anyway)
+const riverU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {uTime: {value: 0}, uLight: {value: 1}, uPond: {value: new THREE.Vector4(POND.x, POND.z, 3.9, 3.1)}}]);
+riverU.uTime = U.uTime;
+const riverMat = offsetMat(new THREE.ShaderMaterial({uniforms: riverU, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: `varying vec2 vUv; varying vec2 vW;
+    #include <fog_pars_vertex>
+    void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.); vW = wp.xz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: `uniform float uTime, uLight; uniform vec4 uPond; varying vec2 vUv; varying vec2 vW;
+    #include <fog_pars_fragment>
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     void main(){
-      float cen = 1. - abs(vUv.x - .5) * 2.;
-      vec3 c = mix(vec3(.42, .82, .9), vec3(.17, .55, .75), smoothstep(.05, .75, cen));
+      float e = abs(vUv.x - .5) * 2. + (n(vW * .7) - .5) * .16 + (n(vW * 2.3) - .5) * .08;
+      // banks: wet sand by the water, dry sand, then grass creeping in
+      vec3 sand = mix(vec3(.88, .79, .6), vec3(.8, .7, .5), n(vW * 3.));
+      sand = mix(vec3(.62, .53, .4), sand, smoothstep(.56, .7, e));
+      sand = mix(sand, vec3(.38, .65, .34), smoothstep(.78, .98, e) * .8);
+      // water
+      float cen = clamp(1. - e / .54, 0., 1.);
+      vec3 w = mix(vec3(.42, .82, .9), vec3(.17, .55, .75), smoothstep(.05, .75, cen));
       float f1 = fract(vUv.y * .32 - uTime * .55 + sin(vUv.x * 7. + vUv.y * .7) * .09);
       float f2 = fract(vUv.y * .21 - uTime * .38 + .5 + cos(vUv.x * 5. - vUv.y * .5) * .1);
-      c = mix(c, vec3(.86, .97, 1.), (step(.9, f1) + step(.93, f2) * .7) * smoothstep(.12, .45, cen) * .7);
-      float foam = smoothstep(.32, .0, cen) * (.55 + .45 * sin(vUv.y * 2.6 + uTime * 3.));
-      c = mix(c, vec3(1.), clamp(foam, 0., 1.) * .9);
-      gl_FragColor = vec4(c * uLight, 1.);
+      w = mix(w, vec3(.86, .97, 1.), (step(.9, f1) + step(.93, f2) * .7) * smoothstep(.12, .45, cen) * .7);
+      float foam = smoothstep(.22, .0, cen) * (.55 + .45 * sin(vUv.y * 2.6 + uTime * 3.));
+      w = mix(w, vec3(1.), clamp(foam, 0., 1.) * .8);
+      float isW = smoothstep(.56, .5, e);
+      vec3 c = mix(sand, w, isW);
+      c = mix(c, vec3(.17, .12, .23), smoothstep(.035, 0., abs(e - .545)) * .55);   // a soft toon edge where water meets sand
+      float a = smoothstep(1.02, .78, e);
+      vec2 q = (vW - uPond.xy) / uPond.zw; a *= smoothstep(.82, 1.08, dot(q, q));      // melt into the pond instead of painting over it
+      gl_FragColor = vec4(c * uLight, a);
+      #include <fog_fragment>
       #include <colorspace_fragment>
     }`}), -6);
 const riverParts = [riverIn.getSpacedPoints(360), riverOut.getSpacedPoints(200)];
-// river strips stay single-sided (so hidden) for now: they've never been on screen, and the banks need rework before they are
-for (const pts of riverParts) {
-  ribbon(pts, 3.9, .02, offsetMat(toon(0xe9d6a3), -2), false);
-  ribbon(pts, 2.85, .035, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -4), false);
-  ribbon(pts, 2.45, .05, riverMat, false);
-}
+for (const pts of riverParts) ribbon(pts, 4.4, .05, riverMat);
 // soft dirt for the paths: patchy colour, a few pebbles, edges that wobble and fade into the grass (no ink outline)
 const pathU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {uLight: {value: 1}}]);
 const dirtMat = () => offsetMat(new THREE.ShaderMaterial({uniforms: pathU, fog: true, transparent: true, depthWrite: false,
@@ -372,7 +394,7 @@ const dirtMat = () => offsetMat(new THREE.ShaderMaterial({uniforms: pathU, fog: 
       #include <colorspace_fragment>
     }`}), -5);
 // dirt path from the burrow to the sword hill
-for (const [a, b] of EDGES) { if (a === 'BN') continue; const sp = EP[a + '>' + b];
+for (const [a, b] of EDGES) { if (a === 'BN' || a === 'BWS') continue; const sp = EP[a + '>' + b];
   ribbon(sp, 1.45, .04, dirtMat()); }
 
 /* ---------------- bushes and toadstools ---------------- */
@@ -585,6 +607,9 @@ loadModel('bridge.json', gltf => {
   bridgeAt.set(p.x, 0, p.z);
 });
 const bridgeAt = new THREE.Vector3(1e3, 0, 1e3);
+// second bridge, where the west road to the village crosses the river (own copy of the model, long axis along its local X)
+loadModel('bridge.json', gltf => { const b2 = gltf.scene, ax = BWN.x - BWS.x, az = BWN.z - BWS.z;
+  b2.position.set(BRIDGE2.x, groundY(BRIDGE2.x, BRIDGE2.z) + .02, BRIDGE2.z); b2.rotation.y = Math.atan2(-az, ax); toonify(b2); scene.add(b2); });
 const ducks = [];
 loadModel('duck.json', gltf => {
   toonify(gltf.scene, {line: .8});
@@ -633,7 +658,7 @@ loadModel('windmill.json', gltf => {
 const gnomes = [];
 const GNOME_COLS = [[0x4f86f7, 0xe2475b], [0x3fbf7f, 0xe2475b], [0xf2a33a, 0x4f86f7], [0x9b6cf0, 0xe2475b], [0xe2475b, 0x3fbf7f], [0x4f86f7, 0xf6c445], [0x36c2c9, 0xd9606f], [0xf07fae, 0x7a4bd1], [0x6fae3a, 0xe2475b]];
 const inPond = (x, z) => Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.9;
-const wet = (x, z) => inPond(x, z) || (riverDist(x, z) < 1.5 && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > 1.6);
+const wet = (x, z) => inPond(x, z) || (riverDist(x, z) < 1.5 && Math.hypot(x - bridgeAt.x, z - bridgeAt.z) > 1.6 && Math.hypot(x - BRIDGE2.x, z - BRIDGE2.z) > 1.6);
 const wander = () => { for (let k = 0; k < 40; k++) { const x = R(-13, 14), z = -R(.6, 14); if (!wet(x, z) && !nearBurrow(x, z) && riverDist(x, z) > 2 && Math.hypot(x, z) > 1.5) return [x, z]; } return [2, -5]; };
 const bfs = (from, to) => { const prev = {[from]: null}, q = [from]; while (q.length) { const n = q.shift(); if (n === to) break; for (const m of ADJ[n]) if (!(m in prev)) { prev[m] = n; q.push(m); } }
   const p = []; for (let n = to; n != null; n = prev[n]) p.unshift(n); return p; };
@@ -1565,4 +1590,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};
+if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, bridges: () => [BRIDGE, BRIDGE2, BWS, BWN, BRIDGE2_U].map(v => v.x !== undefined ? [+v.x.toFixed(1), +v.z.toFixed(1)] : v), funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};
