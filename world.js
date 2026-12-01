@@ -657,6 +657,24 @@ const settle = (g, moving, rate) => {
   const a = g.acts[0], half = a.getClip().duration / 2, ph = a.time % half, near = Math.min(ph, half - ph);
   g.mx.timeScale = near < .025 ? 0 : 1.1;
 };
+
+/* ---------------- 1 in 10: a poked gnome gets a fright and lets one go ---------------- */
+const puffTex = spriteTex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(196,224,120,.95)'); r.addColorStop(.55, 'rgba(160,200,90,.6)'); r.addColorStop(1, 'rgba(160,200,90,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
+const puffs = [];
+for (let i = 0; i < 24; i++) { const p = new THREE.Sprite(new THREE.SpriteMaterial({map: puffTex, transparent: true, depthWrite: false, opacity: 0})); p.visible = false; p.userData = {life: 0, dur: 1, v: new THREE.Vector3(), s0: .2}; scene.add(p); puffs.push(p); }
+const SCARED = ['Eep!', 'AAH!', 'Oh no', 'Not the face!', 'Sorry!', '...oops', 'That wasn\'t me'];
+const scare = (o, yaw, onRun) => {
+  sfx.voice(); setTimeout(() => sfx.fart(), 180);
+  const back = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  setTimeout(() => { for (let k = 0; k < 7; k++) { const p = puffs.find(q => !q.visible); if (!p) break; p.visible = true;
+    p.position.copy(o.position).addScaledVector(back, .25).add(V.set(R(-.08, .08), .3 + R(0, .1), R(-.08, .08)));
+    Object.assign(p.userData, {life: 0, dur: R(1.1, 1.8), s0: R(.18, .3)}); p.userData.v.copy(back).multiplyScalar(R(.2, .55)).add(V.set(R(-.15, .15), R(.15, .4), R(-.15, .15))); } }, 200);
+  // run off, away from whoever poked it
+  const a = Math.atan2(o.position.x - camera.position.x, o.position.z - camera.position.z) + R(-.6, .6);
+  for (let k = 0; k < 6; k++) { const d = R(2.2, 3.6) - k * .25, x = o.position.x + Math.sin(a) * d, z = o.position.z + Math.cos(a) * d; if (clearSpot(x, z)) { onRun(x, z); return; } }
+};
+const updatePuffs = dt => { for (const p of puffs) if (p.visible) { const u = p.userData; u.life += dt; const q = u.life / u.dur; if (q >= 1) { p.visible = false; continue; }
+  p.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * .8); const sc = u.s0 * (1 + q * 2.2); p.scale.set(sc, sc, 1); p.material.opacity = .85 * (1 - q) * Math.min(1, q * 8); } };
 const bees = [], flies = [];
 const nearFlowers = flowerSpots.filter(([x, , z]) => Math.hypot(x, z) < 14 && z < 1);
 const pickFlower = () => nearFlowers.length ? nearFlowers[Math.floor(Math.random() * nearFlowers.length)] : [R(-6, 6), 0, R(-6, 2)];
@@ -742,6 +760,8 @@ addEventListener('click', e => {
   if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
   const rr = plantedAt(); if (rr) { pokePlanted(rr); return; }
   const g = gnomeAt();
+  if (g && Math.random() < .1) { g.hop = 1; g.look = 0; g.idle = 0; bubble.textContent = SCARED[Math.floor(Math.random() * SCARED.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
+    scare(g.o, g.yaw, (x, z) => { g.route.splice(g.ri, 0, new THREE.Vector3(x, 0, z)); g.fleeT = 1.6; }); return; }
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
   if (hoverBurrow) { enterDen(); return; }
@@ -1085,16 +1105,20 @@ const updatePlanted = dt => {
   for (const r of planted) {
     if (r.idle > 0) { r.idle -= dt; if (r.idle <= 0) { r.tx = r.hx; r.tz = r.hz; for (let k = 0; k < 8; k++) { const a = R(0, 6.28), d = R(1, 3.2), x = r.hx + Math.cos(a) * d, z = r.hz + Math.sin(a) * d; if (clearSpot(x, z) && clearLine(r.x, r.z, x, z)) { r.tx = x; r.tz = z; break; } } } }
     const dx = r.tx - r.x, dz = r.tz - r.z, d = Math.hypot(dx, dz), moving = r.idle <= 0 && d > .05;
-    if (moving) { const st = Math.min(d, dt * 1.1); r.x += dx / d * st; r.z += dz / d * st; const ty = Math.atan2(dx, dz); r.yaw += Math.atan2(Math.sin(ty - r.yaw), Math.cos(ty - r.yaw)) * Math.min(1, dt * 6); }
+    r.fleeT = Math.max(0, (r.fleeT || 0) - dt);
+    if (moving) { const st = Math.min(d, dt * (r.fleeT > 0 ? 3 : 1.1)); r.x += dx / d * st; r.z += dz / d * st; const ty = Math.atan2(dx, dz); r.yaw += Math.atan2(Math.sin(ty - r.yaw), Math.cos(ty - r.yaw)) * Math.min(1, dt * 6); }
     else if (r.idle <= 0) r.idle = R(2, 6);
     r.hop = Math.max(0, r.hop - dt * 2.2);
     const y = groundY(r.x, r.z) + Math.sin(Math.min(1, r.hop) * Math.PI) * .45;
-    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); settle(r, moving, 1.25);
+    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); settle(r, moving, r.fleeT > 0 ? 2.6 : 1.25);
     r.tag.position.set(r.x, y + 1.08, r.z);
     r.tag.material.opacity = THREE.MathUtils.clamp((40 - camera.position.distanceTo(r.o.position)) / 10, 0, 1); r.tag.visible = renderPass.scene === scene;
   }
 };
-const pokePlanted = r => { r.hop = 1; sfx.voice(); const L = PL_SAYS(r.row.name); bubble.textContent = L[Math.floor(Math.random() * L.length)]; bubbleG = r; bubbleT = 2; bubble.classList.add('on'); };
+const pokePlanted = r => {
+  if (Math.random() < .1) { r.hop = 1; bubble.textContent = SCARED[Math.floor(Math.random() * SCARED.length)]; bubbleG = r; bubbleT = 1.8; bubble.classList.add('on');
+    scare(r.o, r.yaw, (x, z) => { r.tx = x; r.tz = z; r.idle = 0; r.fleeT = 1.6; }); return; }
+  r.hop = 1; sfx.voice(); const L = PL_SAYS(r.row.name); bubble.textContent = L[Math.floor(Math.random() * L.length)]; bubbleG = r; bubbleT = 2; bubble.classList.add('on'); };
 const plantedAt = () => { let best = null, bd = 1e9; for (const r of planted) { const h = ray.intersectObjects(r.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = r; } } return best; };
 
 /* ---------------- shop dressing: prints on the display clothes, text on the signs ---------------- */
@@ -1436,7 +1460,8 @@ const frame = time => {
     const moving = d > .05 && g.idle <= 0 && g.look <= 0;
     const want = g.look > 0 ? Math.atan2(camera.position.x - g.x, camera.position.z - g.z) : g.idle > 0 ? g.yaw + Math.sin(t * 2 + g.off * 9) * .02 : Math.atan2(dx, dz);
     let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
-    const sp = (reduce ? .4 : 1) * g.speed, step = moving ? Math.min(d, sp * dt) : 0;
+    g.fleeT = Math.max(0, (g.fleeT || 0) - dt);
+    const sp = (reduce ? .4 : 1) * g.speed * (g.fleeT > 0 ? 2.4 : 1), step = moving ? Math.min(d, sp * dt) : 0;
     if (d > 1e-4) { g.x += dx / d * step; g.z += dz / d * step; }
     g.hop = Math.max(0, g.hop - dt * 1.8);
     g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
@@ -1448,7 +1473,7 @@ const frame = time => {
     const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = 'Step inside the shop'; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
-  updateMoose(dt); updatePlanted(dt); if (pviewOpen) renderProduct(dt);
+  updateMoose(dt); updatePlanted(dt); updatePuffs(dt); if (pviewOpen) renderProduct(dt);
   for (const d of ducks) {
     if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
     else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
@@ -1504,4 +1529,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, openCart, openCheckout, openSG};
+if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};

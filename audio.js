@@ -185,6 +185,20 @@ function tick() {
   if (!on) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = 1500; o.connect(g).connect(sfxBus); env(g, t, .001, .03, .04); o.start(t); o.stop(t + .06);
 }
+
+// a little gnome fart: wobbly low buzz with a falling pitch and a puff of breath noise
+function fart() {
+  if (!on) return; const t = ctx.currentTime, dur = .35 + Math.random() * .4, base = 95 + Math.random() * 50;
+  const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(), flut = ctx.createOscillator(), fg = ctx.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(base * 1.25, t); o.frequency.exponentialRampToValueAtTime(base * .7, t + dur);
+  flut.type = 'square'; flut.frequency.setValueAtTime(24 + Math.random() * 10, t); flut.frequency.linearRampToValueAtTime(14, t + dur);
+  fg.gain.value = .5; flut.connect(fg).connect(g.gain);
+  lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 3;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .03); g.gain.setValueAtTime(.55, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(lp).connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + .05); flut.start(t); flut.stop(t + dur + .05);
+  const n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.frequency.value = 260; f.Q.value = 1.2;
+  n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .02, dur * .8, .25); n.start(t); n.stop(t + dur + .1);
+}
 function boing() {
   if (!on) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(660, t + .12); o.frequency.exponentialRampToValueAtTime(440, t + .2);
@@ -274,4 +288,4 @@ function reel() { if (!on) return; const t = ctx.currentTime; for (let i = 0; i 
   o.connect(g).connect(sfxBus); env(g, t + i * .035, .001, .02, .02); o.start(t + i * .035); o.stop(t + i * .035 + .03); } }
 function whiff() { if (!on) return; const t = ctx.currentTime, n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1);
   f.type = 'bandpass'; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(3000, t + .25); n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .01, .12, .25); n.start(t); n.stop(t + .4); }
-export const sfx = {plop, reel, whiff, setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};
+export const sfx = {fart, plop, reel, whiff, setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};
