@@ -299,7 +299,7 @@ const grassSpots = [];
 const GN = narrowQ() ? 5000 : 10000;
 { let g = 0; while (grassSpots.length < GN && g++ < GN * 12) {
   const near = grassSpots.length < GN * .72, a = R(0, 6.283), d = near ? Math.sqrt(R(4, 900)) : Math.sqrt(R(900, 3200)), x = Math.sin(a) * d, z = -Math.cos(a) * d;
-  if (Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.7 || (z > 7.5 && Math.abs(x) < 8) || riverDist(x, z) < 1.75 || pathDist(x, z) < .8 || Math.hypot(x - DOOR.x, z - DOOR.z) < 2.2 || (Math.abs(x - 4.2) < 3.2 && Math.abs(z + .7) < 1.2)) continue; grassSpots.push([x, groundY(x, z), z]); } }
+  if (Math.hypot((x - POND.x) / 1.25, z - POND.z) < 3.7 || (z > 7.5 && Math.abs(x) < 8) || riverDist(x, z) < 1.75 || pathDist(x, z) < .8 || Math.hypot(x - DOOR.x, z - DOOR.z) < 2.2) continue; grassSpots.push([x, groundY(x, z), z]); } }
 const gCols = [0x3f9a50, 0x4aa857, 0x358a48, 0x57b45c].map(c => new THREE.Color(c));
 onKit(() => kitInstanced('Grass', grassSpots, () => R(.85, 1.45), 1.1, {GrassTint: gCols}, 0, false));
 const flowerSpots = grassSpots.filter(() => rnd() < .05);
@@ -429,11 +429,8 @@ scene.add(new THREE.Points(ffGeo, ffMat));
 /* ---------------- sword ---------------- */
 const rig = new THREE.Group(), spin = new THREE.Group(), bob = new THREE.Group();
 const SWORD = new THREE.Vector3(0, 3.9, 0);
-// the sword is stuck point-down in the grass now; SWORD stays as the light/aim reference
-const STUCK = new THREE.Vector3(1.05, 0, .75); STUCK.y = groundY(STUCK.x, STUCK.z);
-let GEMY = 0;
 rig.position.copy(SWORD); scene.add(rig); rig.add(spin); spin.add(bob);
-const S = 3.4, MID = .24, SC = 4 / 3;
+const S = 4.0, MID = .24, SC = S / 3;
 const spriteTex = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d'), 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const haloTex = spriteTex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(140,255,236,.95)'); r.addColorStop(.35, 'rgba(47,224,198,.45)'); r.addColorStop(1, 'rgba(47,224,198,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
 const starTex = spriteTex((g, s) => { const c = s / 2, R0 = s * .46; g.beginPath(); g.moveTo(c, c - R0); g.quadraticCurveTo(c, c, c + R0, c); g.quadraticCurveTo(c, c, c, c + R0); g.quadraticCurveTo(c, c, c - R0, c); g.quadraticCurveTo(c, c, c, c - R0); g.closePath(); g.lineJoin = 'round'; g.lineWidth = s * .07; g.strokeStyle = '#2b1d3a'; g.stroke(); g.fillStyle = '#fff6c4'; g.fill(); });
@@ -451,7 +448,7 @@ decal.rotation.z = Math.PI / 2; decal.position.set(0, .36, .0102);
 const gemMats = [], gems = []; let halo = null;
 // soft shadow blob under the floating sword
 const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x2b1d3a, transparent: true, opacity: .18, depthWrite: false}));
-blob.position.set(STUCK.x, STUCK.y + .04, STUCK.z); blob.visible = false; scene.add(blob);
+blob.position.set(0, groundY(0, 0) + .04, 0); scene.add(blob);
 const pillarTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
   const h = g.createLinearGradient(0, 0, 64, 0); h.addColorStop(0, 'rgba(160,255,240,0)'); h.addColorStop(.5, 'rgba(200,255,246,1)'); h.addColorStop(1, 'rgba(160,255,240,0)');
   g.fillStyle = h; g.fillRect(0, 0, 64, 256); g.globalCompositeOperation = 'destination-in';
@@ -462,7 +459,7 @@ pillar.scale.set(1.6, 7.5, 1); pillar.position.set(0, 0, -.25);
 const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 40, 128, 128, 128);
   r.addColorStop(0, 'rgba(47,224,198,0)'); r.addColorStop(.62, 'rgba(120,255,232,.9)'); r.addColorStop(.72, 'rgba(47,224,198,.35)'); r.addColorStop(1, 'rgba(47,224,198,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
 const ring = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map: ringTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false}));
-ring.position.set(STUCK.x, STUCK.y + .06, STUCK.z); ring.scale.setScalar(.7); scene.add(ring);
+ring.position.set(0, groundY(0, 0) + .06, 0); scene.add(ring);
 
 /* ---------------- sparkles ---------------- */
 const sparks = [];
@@ -504,7 +501,7 @@ const loadModel = (url, onLoad) => {
 
 loadModel('scenery.json', gltf => { KIT = gltf.scene; KIT.updateMatrixWorld(true); kitWait.splice(0).forEach(f => { try { f(KIT); } catch (e) { console.error(e); } }); });
 loadModel('sword.json', gltf => {
-  const model = gltf.scene; model.scale.setScalar(S); model.rotation.z = Math.PI; GEMY = .73 * S - .55; model.position.y = GEMY;
+  const model = gltf.scene; model.scale.setScalar(S); model.position.y = -MID * S;
   const meshes = []; model.traverse(o => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
     const src = Array.isArray(o.material) ? o.material : [o.material];
@@ -517,7 +514,8 @@ loadModel('sword.json', gltf => {
   for (const z of [1, -1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({color: 0xffffff, fog: false})); h.scale.set(.0075, .0042, .002); h.position.set(-.011, .011, z * .0318); h.rotation.z = .6; model.add(h); }
   model.add(decal);
   halo = new THREE.Sprite(new THREE.SpriteMaterial({map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false}));
-  halo.scale.setScalar(.75); halo.position.set(0, GEMY, .05); bob.add(halo);
+  halo.scale.setScalar(.75); halo.position.set(0, -MID * S, 0); bob.add(halo);
+  bob.add(pillar);
   bob.add(model);
 });
 
@@ -681,7 +679,7 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(-9, -9);
 let hoverGem = false, mx = 0, my = 0;
 addEventListener('pointermove', e => { ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mx = ptr.x; my = ptr.y; });
 const SAYS = ['Oi!', 'Hehe!', 'Not the hat!', 'Wheee!', 'Hullo!', 'Busy, busy!', 'Mind the beard!', 'Hup!', 'Tee hee', 'Who goes there?', 'I was here first', 'Ooh, sparkly'];
-const bubble = $('#gbub'); let bubbleG = null, bubbleT = 0, hoverGnome = null, hoverBurrow = false, hoverStall = null;
+const bubble = $('#gbub'); let bubbleG = null, bubbleT = 0, hoverGnome = null, hoverBurrow = false;
 const gnomeAt = () => { ray.setFromCamera(ptr, camera); let best = null, bd = 1e9; for (const g of gnomes) { if (!g.o.visible) continue; const h = ray.intersectObjects(g.meshes, false)[0]; if (h && h.distance < bd) { bd = h.distance; best = g; } } return best; };
 addEventListener('click', e => {
   if (e.target.closest('a,button,input,.card,nav,#denui,#pview,#cartui,#checkout,#sizeui')) return;
@@ -693,68 +691,31 @@ addEventListener('click', e => {
   if (g) { g.hop = 1; g.spinT = 1; g.look = 1.2; sfx.voice(); bubble.textContent = SAYS[Math.floor(Math.random() * SAYS.length)]; bubbleG = g; bubbleT = 1.8; bubble.classList.add('on');
     g.o.getWorldPosition(_v); _v.y += .4; for (let i = 0; i < 5; i++) spawn(_v, true); return; }
   if (hoverBurrow) { enterDen(); return; }
-  if (hoverStall) { if (hoverStall.act === 'shop') enterDen(); else openCategory(hoverStall.act, hoverStall.pid, hoverStall.col); return; }
   if (hoverGem) poke();
 });
 
-
-/* ---------------- market stall: real garments on the rails, right in the hero shot ---------------- */
-const stallMeshes = []; let stallItems = [];
-const HANGS = {Hang_B0: ['burrow-tee', 'cream'], Hang_B1: ['moose-hoodie', 'purple'], Hang_B2: ['sword-tee', 'teal'], Hang_R0: ['gnome-hoodie', 'butter'], Hang_R1: ['valley-trackies', 'blue'], Hang_R2: ['moose-hoodie', 'pink']};
-const chalkTex = () => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 320; c.height = 480;
-  g.fillStyle = '#fbf7ee'; g.textAlign = 'center'; g.font = '800 46px Gluten, cursive'; g.fillText('Season 01', 160, 70);
-  g.strokeStyle = 'rgba(251,247,238,.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(50, 92); g.lineTo(270, 92); g.stroke();
-  g.font = '800 36px Nunito, sans-serif'; [['Tees', 45], ['Hoodies', 89], ['Trackies', 75], ['Socks', 18]].forEach(([n, v], i) => { g.textAlign = 'left'; g.fillText(n, 34, 160 + i * 74); g.textAlign = 'right'; g.fillStyle = '#f6c445'; g.fillText('$' + v, 290, 160 + i * 74); g.fillStyle = '#fbf7ee'; });
-  g.font = '700 26px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('+ a free gnome', 160, 455);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-loadModel('stall.json', gltf => {
-  const st = gltf.scene; toonify(st, {line: 1, skip: /^(Tiny|Flag|Awning|Scallop|SockRoll)/});
-  st.position.copy(STALL).setY(groundY(STALL.x, STALL.z)); st.rotation.y = STALL_YAW; st.scale.setScalar(1.05); scene.add(st); st.updateMatrixWorld(true);
-  st.traverse(o => { if (o.isMesh) { o.userData.act = 'shop'; stallMeshes.push(o); } });
-  const front = st.getObjectByName('Sign_Front'), chalk = st.getObjectByName('Sign_Chalk');
-  // text plates: parented to the stall (or the chalkboard frame) so they face the front regardless of how the empties exported
-  const plate = (par, at, w, h, map, dz, tilt = 0) => { if (!par || !at) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false})); m.renderOrder = 2;
-    par.add(m); m.position.copy(par.worldToLocal(at.getWorldPosition(new THREE.Vector3()))); m.rotation.x = tilt; m.translateZ(dz); };
-  plate(st, front, 1.42, .355, signTex('VAEL · SEASON 01'), .02); plate(st.getObjectByName('Chalk'), chalk, .46, .69, chalkTex(), .015, -.21);
-  const hang = () => {
-    if (!clothesSrc) { setTimeout(hang, 250); return; }
-    for (const [hn, [id, col]] of Object.entries(HANGS)) {
-      const at = st.getObjectByName(hn), p = PRODUCTS.find(q => q.id === id); if (!at || !p) continue;
-      const src = clothesSrc.scene.getObjectByName(CATS[p.cat].item); if (!src) continue;
-      const it = src.clone(true); toonify(it, {line: .9}); const c = COLS[col];
-      it.traverse(m => { if (!m.isMesh) return; const n = m.material.name; m.userData.act = p.cat; m.userData.pid = p.id; m.userData.col = col; stallMeshes.push(m);
-        if (/^Garment/.test(n)) { m.material = m.material.clone(); m.material.color.set(/Trim$/.test(n) ? shade(c, .8) : c); }
-        if (n === 'Print') { if (p.art) { m.material = m.material.clone(); m.material.map = printTex(p.art, c); m.material.transparent = true; m.material.alphaTest = .4; m.material.color.set(0xffffff); m.material.needsUpdate = true; } else m.visible = false; } });
-      const sway = new THREE.Group(); at.add(sway); sway.add(it); it.scale.setScalar(p.cat === 'pants' ? .36 : .4); it.position.y = -.01;
-      stallItems.push({sway, ph: R(0, 6)});
-    }
-  }; hang();
-  // the shopkeeper: a gnome on a stool behind the counter, wearing the hoodie
-  const keeper = () => { if (!gnomeSrc) { setTimeout(keeper, 300); return; }
-    const g = gnomeSrc.scene.clone(true); dress(g, {top: 'Hoodie', topCol: COLS.purple, art: 'moose', pantsCol: COLS.blue, socksCol: COLS.butter, hat: 0xe2475b, beard: 0xfbf7ee});
-    g.scale.setScalar(.8); g.position.set(-.2, .42, .05); st.add(g); playAll(g, gnomeSrc.animations, .6, .3);
-    g.traverse(m => { if (m.isMesh) { m.userData.act = 'shop'; stallMeshes.push(m); } }); }; keeper();
-});
-const stallAt = () => { if (!stallMeshes.length) return null; const h = ray.intersectObjects(stallMeshes, false)[0]; return h ? h.object.userData : null; };
-
 /* ---------------- camera journey: one key per section ---------------- */
 const HP = Math.PI / 2;
-// world-space camera keys: p = camera, t = look target, s = what the shot is about (used to reframe on phones)
-const STALL = new THREE.Vector3(3.3, 0, -.5), STALL_YAW = -.32;
-const KEYS = [
-  {p: [.1, 2.35, 7.6],   t: [2.05, 1.5, -.4],   s: [3.0, 1.3, -.2]},    // hero: sword and stall on the right, valley behind
-  {p: [.9, 1.9, 4.9],    t: [4.9, 1.25, -1.0],  s: [3.6, 1.1, -.6]},    // the drop: up at the stall
-  {p: [-2.9, 4.4, 1.6],  t: [4.6, 1.6, -10.4],  s: [4.6, 1.6, -9.8]},   // how it works: gnomes by the burrow
-  {p: [3.75, 2.6, 3.8],  t: [4.85, 2.3, .2],    s: [5.5, 2.35, .4]},     // item card: the clothes rack up close
-  {p: [-10, 24, 30],     t: [3, 2, -14],        s: [3, 2, -14]},        // map: fly up over the valley
-  {p: [-1.6, 1.8, 5.9],  t: [1.0, 2.0, .6],     s: [1.05, 1.7, .75]},   // first dibs: the sword in the grass
-  {p: [-2.0, 2.3, 8.2],  t: [4.6, 1.9, -1.2],   s: [3.3, 1.3, -.5]}     // night: stall lit up
+const KEYS = [ // camera position, look target, sword tilt, sword spin (half turns)
+  {p: [0, 3.6, 7.0],    t: [-1.25, 3.5, 0],  tilt: -.38, spin: 0},   // hero
+  {p: [-2.4, 4.0, 5.6],  t: [1.15, 3.2, 0],   tilt: .2,   spin: 2},   // legend
+  {p: [0, 2.42, 1.6],   t: [-.33, 2.36, 0],  tilt: 0,    spin: 3},   // gem
+  {p: [2.4, 3.7, 5.6],   t: [-1.2, 3.35, 0],  tilt: -.16, spin: 4},   // stats
+  {p: [-10, 24, 30],    t: [3, 2, -14],      tilt: .3,   spin: 5},   // map: fly up over the valley
+  {p: [0, 3.75, 5.1],    t: [0, 2.6, 0],      tilt: -HP,  spin: 6},   // engrave
+  {p: [-.6, 2.7, 10.5],  t: [1.9, 4.6, 0],    tilt: 0,    spin: 8}    // night
 ];
-const keyFor = (i, narrow) => {
-  const K = KEYS[i]; if (!narrow || i === 4) return K;
-  // phones: keep the subject in the top half (cards sit at the bottom) and back off so it fits the narrow frame
-  const sp = K.s, t = [sp[0], sp[1] - .55, sp[2]], d = K.p.map((v, j) => v - K.t[j]), k = i === 0 ? 1.25 : 1.45;
-  return {...K, t, p: t.map((v, j) => v + d[j] * k + (j === 1 ? .35 : 0))};
+const MOB = [{k: 1.3, dy: .75}, {k: 1.55, dy: -1.7}, {k: 1.6, dy: -.42}, {k: 1.55, dy: -1.7}, {k: 1, dy: 0}, {k: 2.6, dy: -2.4}, {p: [0, 3.6, 12.5], t: [0, 1.75, 0]}];
+const fit = v => [v[0] * SC, SWORD.y + (v[1] - 3.1) * SC, v[2] * SC];
+const keyFor = (i, narrow) => { const k = keyRaw(i, narrow); return i === 4 ? k : {...k, p: fit(k.p), t: fit(k.t)}; };
+const keyRaw = (i, narrow) => {
+  const K = KEYS[i]; if (!narrow) return K;
+  if (i === 4) return K;
+  const m = MOB[i]; if (m.p) return {...K, p: m.p, t: m.t};
+  const t = [0, K.t[1] + m.dy, K.t[2]];
+  const d = [(K.p[0] - K.t[0]) * .5, K.p[1] - K.t[1], K.p[2] - K.t[2]];
+  const p = t.map((v, j) => v + d[j] * m.k);
+  return {...K, p, t, tilt: i === 0 ? K.tilt * .4 : K.tilt};
 };
 const ease = t => t * t * (3 - 2 * t);
 const secs = [...document.querySelectorAll('[data-k]')];
@@ -768,7 +729,7 @@ const sampleKeys = f => {
   target.p.set(...A.p).lerp(V.set(...B.p), u); target.t.set(...A.t).lerp(V.set(...B.t), u);
   // swoop: lift the camera a little mid-transition so moves arc instead of sliding
   target.p.y += Math.sin(u * Math.PI) * (i === 3 || i === 4 ? 0 : .8);
-  target.tilt = 0; target.spin = 0;
+  target.tilt = A.tilt + (B.tilt - A.tilt) * u; target.spin = A.spin + (B.spin - A.spin) * u;
 };
 
 /* ---------------- time of day ---------------- */
@@ -1141,12 +1102,12 @@ const showProduct = () => {
     if (p.cat === 'socks') { item.scale.setScalar(1.25); item.position.set(0, -.02, 0); } else if (p.cat === 'pants') { item.scale.setScalar(1.1); item.position.set(0, .02, 0); } else item.scale.setScalar(1.02);
     grp.add(stand, item); grp.userData.item = item; grp.scale.setScalar(SS); grp.position.set(.55, 1.75 * SS, -.1); pItem = grp; pScene.add(grp); } }
 };
-const openCategory = (key, pid, col) => {
-  if (mode === 'valley') { pendingCat = [key, pid, col]; enterDen(); return; }
+const openCategory = key => {
+  if (mode === 'valley') { pendingCat = key; enterDen(); return; }
   if (mode !== 'den') return;
   const hot = denHot.find(h => h.name === {shirts: 'Hot_Shirts', hoodies: 'Hot_Hoodies', pants: 'Hot_Pants', socks: 'Hot_Socks'}[key]);
   if (hot) { denOpen = hot; hot.getWorldPosition(denFocus); }
-  setupProductStage(); sizeStage(); pState.list = PRODUCTS.filter(p => p.cat === key); pState.i = Math.max(0, pState.list.findIndex(p => p.id === pid)); pSpin = 0; pVel = 0; pState.col = col || ''; showProduct();
+  setupProductStage(); sizeStage(); pState.list = PRODUCTS.filter(p => p.cat === key); pState.i = 0; pSpin = 0; pVel = 0; pState.col = ''; showProduct();
   pviewOpen = true; setMode('photo'); pview.classList.add('on'); document.documentElement.classList.add('pv'); sfx.chime(79);
 };
 const closeProduct = () => { pviewOpen = false; pview.classList.remove('on'); document.documentElement.classList.remove('pv'); closeCard(); };
@@ -1233,7 +1194,7 @@ document.querySelectorAll('[data-cart]').forEach(b => b.addEventListener('click'
 $('#cclose').addEventListener('click', closeCart);
 cartUI.addEventListener('click', e => { if (e.target === cartUI) closeCart(); });
 $('#cshop').addEventListener('click', () => { closeCart(); if (mode === 'valley') enterDen(); });
-document.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeCart(); openCategory(b.dataset.cat, b.dataset.pid, b.dataset.col); }));
+document.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); closeCart(); if (pviewOpen) { openCategory(b.dataset.cat); return; } openCategory(b.dataset.cat); }));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = msg => { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1800); };
 renderCart();
@@ -1285,7 +1246,7 @@ const stepMode = dt => {
     camera.position.lerpVectors(enterFrom, DOOR_EYE, e); tmp.lerpVectors(enterLook, DOOR_LOOK, Math.min(1, e * 1.6)); camera.lookAt(tmp);
     if (modeT > 1.05) wipe.classList.add('closed');
     if (modeT > 1.6) { mode = 'den'; modeT = 0; renderPass.scene = denScene; renderPass.camera = denCam; document.documentElement.classList.add('den'); sfx.setDen(true);
-      denCam.position.copy(DEN_EYE).add(V.set(0, 0, -1.2)); wipe.classList.remove('closed'); if (pendingCat) { const c = pendingCat; pendingCat = null; setTimeout(() => openCategory(...c), 700); } }
+      denCam.position.copy(DEN_EYE).add(V.set(0, 0, -1.2)); wipe.classList.remove('closed'); if (pendingCat) { const c = pendingCat; pendingCat = null; setTimeout(() => openCategory(c), 700); } }
   } else if (mode === 'leavingOut' && modeT > .55) {
     mode = 'leaving'; modeT = 0; renderPass.scene = scene; renderPass.camera = camera; document.documentElement.classList.remove('den'); sfx.setDen(false); wipe.classList.remove('closed'); lenis && lenis.start(); if (afterLeave) { const f = afterLeave; afterLeave = null; setTimeout(f, 300); }
   } else if (mode === 'leaving') {
@@ -1344,10 +1305,11 @@ const frame = time => {
 
   // sword: drop-in intro, spin, bob
   let drop = 0, introSpin = 0;
-  if (introT >= 0 && introT < 1.6) { introT += dt; const q = Math.min(1, introT / 1.4), e = 1 - Math.pow(1 - q, 3); drop = (1 - e) * 9; introSpin = (1 - e) * 2; if (q >= 1 && halo) { halo.getWorldPosition(_v); for (let i = 0; i < 16; i++) spawn(_v, true); introT = 9; sfx.land(); cheer(); } }
-  rig.position.set(STUCK.x, STUCK.y + drop, STUCK.z); rig.rotation.set(-.05, 0, .1);
-  spin.rotation.y = .35 + introSpin * Math.PI;
-  spin.rotation.x = 0; bob.position.y = 0;
+  if (introT >= 0 && introT < 1.6) { introT += dt; const q = Math.min(1, introT / 1.4), e = 1 - Math.pow(1 - q, 3); drop = (1 - e) * 9; introSpin = (1 - e) * 4; if (q >= 1 && halo) { halo.getWorldPosition(_v); for (let i = 0; i < 16; i++) spawn(_v, true); introT = 9; sfx.land(); cheer(); } }
+  rig.position.set(SWORD.x, SWORD.y + drop, SWORD.z); rig.rotation.z = cur.tilt;
+  spin.rotation.y = (cur.spin + introSpin) * Math.PI + (reduce ? 0 : Math.sin(t * .6) * .16 + pmx * .22);
+  spin.rotation.x = reduce ? 0 : -pmy * .07;
+  bob.position.y = reduce ? 0 : Math.sin(t * 1.4) * .08;
   blob.scale.setScalar((.85 - bob.position.y * 1.2 - Math.min(drop, 3) * .1) * SC);
   blob.material.opacity = (.18 - Math.min(drop, 9) * .015) * (1 - .4 * night);
 
@@ -1364,8 +1326,8 @@ const frame = time => {
     pillar.material.opacity = (.14 + pulse * .06 + night * .4 + pokeT * .3) * Math.max(0, 1 - Math.abs(cur.tilt) / .9) * camNear;
     halo.material.opacity *= .35 + .65 * camNear;
     ring.material.opacity = .22 + pulse * .12 + night * .3; ring.scale.setScalar(1 + pulse * .08 + pokeT * .3);
-    sparkT -= dt; if (sparkT < 0 && !reduce) { sparkT = .3 + Math.random() * .45; _v.set((Math.random() - .5) * .7, GEMY + (Math.random() - .7) * 1.4, .12).applyMatrix4(bob.matrixWorld); spawn(_v); }
-    glintT += dt; if (glintT > 3.6 && !reduce) { glintT = 0; for (let i = 0; i < 3; i++) setTimeout(() => { _v.set(.06, GEMY - .35 - i * .45, .1).applyMatrix4(bob.matrixWorld); spawn(_v); }, i * 140); }
+    sparkT -= dt; if (sparkT < 0 && !reduce) { sparkT = .3 + Math.random() * .45; _v.set((Math.random() - .5) * .5, (Math.random() * 1.9 - .1) - MID * S + .2, .15).applyMatrix4(bob.matrixWorld); spawn(_v); }
+    glintT += dt; if (glintT > 3.6 && !reduce) { glintT = 0; for (let i = 0; i < 3; i++) setTimeout(() => { _v.set(.08, .3 + i * .55 - MID * S + .5, .12).applyMatrix4(bob.matrixWorld); spawn(_v); }, i * 140); }
     if (f > 1.5 && f < 2.5) { ray.setFromCamera(ptr, camera); hoverGem = ray.intersectObjects(gems, false).length > 0; } else hoverGem = false;
     document.body.classList.toggle('hovergem', hoverGem);
   }
@@ -1429,12 +1391,8 @@ const frame = time => {
   if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
     bubble.style.transform = `translate(${(_v.x * .5 + .5) * innerWidth}px, ${(-_v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`; if (bubbleT <= 0) bubble.classList.remove('on'); }
   if (mode === 'valley' && t % .2 < dt) { const hg = gnomeAt(); hoverGnome = hg; document.body.classList.toggle('hovergnome', !!hg);
-    const hs = hg ? null : stallAt(), hb = !hg && !hs && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
-    const key = hs ? (hs.pid || 'shop') : hb ? 'burrow' : '';
-    if (key !== (hoverStall ? (hoverStall.pid || 'shop') : hoverBurrow ? 'burrow' : '')) { const p = hs && hs.pid && PRODUCTS.find(q => q.id === hs.pid);
-      hint.textContent = p ? `${p.name} · ${money(p.price)}` : hs ? 'Browse the stall' : 'Step inside the shop'; hint.classList.toggle('on', !!key); document.body.classList.toggle('hoverhot', !!key); if (key) sfx.tick(); }
-    hoverStall = hs; hoverBurrow = !!hb; }
-  for (const it of stallItems) it.sway.rotation.z = reduce ? 0 : Math.sin(t * 1.3 + it.ph) * .045 * wind;
+    const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
+    if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = 'Step inside the shop'; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
   updateMoose(dt); updatePlanted(dt); if (pviewOpen) renderProduct(dt);
   for (const d of ducks) {
@@ -1475,7 +1433,7 @@ const frame = time => {
   let beeNear = 0; for (const b of bees) beeNear = Math.max(beeNear, 1 - b.o.position.distanceTo(camera.position) / 7);
   sfx.update({night, wind, spin: spinV, bee: Math.max(0, beeNear)});
   finishPass.uniforms.uTime.value = t; finishPass.uniforms.uNight.value = night;
-  bloom.strength = (.22 + night * .3) * (.45 + .55 * THREE.MathUtils.smoothstep(camera.position.distanceTo(cur.t), 1.5, 4));
+  bloom.strength = (.22 + night * .3) * (.45 + .55 * THREE.MathUtils.smoothstep(camera.position.distanceTo(rig.position), 2.5, 6));
   // keep it smooth: drop resolution if frames are slow, raise it back when there's headroom
   perfT += dt; perfN++;
   if (perfT > 1.5) { const avg = perfT / perfN; perfT = perfN = 0;
@@ -1485,11 +1443,11 @@ const frame = time => {
   if (mode === 'den' || mode === 'leavingOut') denFrame(dt, t);
   // tilt-shift: keep the sword (or the den) in focus, soften the top and bottom of frame
   const inDen = renderPass.scene === denScene;
-  _v.copy(cur.t).project(camera);
+  _v.copy(rig.position).project(camera);
   const focus = inDen ? .5 : THREE.MathUtils.clamp(_v.y * .5 + .5, .25, .75), amt = reduce ? 0 : inDen ? 1.1 : 1.7;
   tiltH.uniforms.r.value = tiltV.uniforms.r.value = focus; tiltH.uniforms.h.value = amt / innerWidth; tiltV.uniforms.v.value = amt / innerHeight;
   composer.render();
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, stall: () => { const st = stallMeshes[0] && stallMeshes[0].parent; let r = null; scene.traverse(o => { if (o.name === 'Hang_R1' || o.name === 'Hang_B1') { r = r || {}; r[o.name] = o.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)); } }); return r; }, openCart, openCheckout, openSG};
+if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, openCart, openCheckout, openSG};

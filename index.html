@@ -265,7 +265,7 @@ p{margin:0 0 12px}
 .hero{align-items:center;position:relative}
 .bubble{display:inline-block;background:var(--paper);border:3px solid var(--ink);border-radius:20px;padding:12px 18px;box-shadow:0 6px 0 var(--ink)}
 .hero .inner{max-width:640px}
-h1.title{font-size:clamp(96px,13.5vw,210px);color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:0 10px 0 var(--ink);letter-spacing:-.01em;filter:url(#boil);margin:0 0 6px;display:flex}
+h1.title{font-size:clamp(104px,19vw,250px);color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:0 10px 0 var(--ink);letter-spacing:-.01em;filter:url(#boil);margin:0 0 6px;display:flex}
 h1.title span{display:inline-block;transform:translateY(40px) rotate(-6deg) scale(.6);opacity:0;transition:transform .7s cubic-bezier(.3,1.7,.5,1),opacity .3s}
 body.ready h1.title span{transform:none;opacity:1}
 h1.title span:nth-child(2){transition-delay:.08s}h1.title span:nth-child(3){transition-delay:.16s}h1.title span:nth-child(4){transition-delay:.24s}
@@ -337,25 +337,6 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
 #loader .track{width:200px;height:16px;border:3px solid var(--ink);border-radius:999px;background:var(--paper);overflow:hidden}
 #loader .track i{display:block;height:100%;width:0;background:var(--teal);border-right:3px solid var(--ink);transition:width .2s}
 
-
-.row.big .btn{min-height:64px;padding:0 30px;font-size:21px;border-radius:20px;box-shadow:0 7px 0 var(--ink)}
-.row.big .btn svg{width:26px;height:26px}
-.newin{margin-top:26px}
-.newin .nl{display:inline-block;font:800 14px Nunito,sans-serif;background:var(--teal);border:3px solid var(--ink);border-radius:999px;padding:2px 12px;margin-bottom:10px;box-shadow:0 3px 0 var(--ink)}
-.nrow{display:flex;gap:12px}
-.ncard{flex:0 0 132px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 8px 10px;background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);cursor:pointer;text-align:left;font:inherit;color:var(--ink);transition:transform .15s,box-shadow .15s}
-.ncard:hover{transform:translateY(-4px) rotate(-1.5deg);box-shadow:0 9px 0 var(--ink)}
-.ncard img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:11px;border:2px solid var(--ink);background:#e9dcc6;margin-bottom:4px}
-.ncard b{font:800 14px/1.15 Nunito,sans-serif}
-.ncard span{font:800 13px Nunito,sans-serif;opacity:.7}
-@media(max-height:860px) and (min-width:701px){h1.title{font-size:clamp(90px,11vw,150px)}.lede{font-size:18px;max-width:36ch;margin-bottom:16px;padding:10px 16px}.ncard{flex-basis:104px;padding:6px 6px 8px}.ncard b{font-size:13px}.newin{margin-top:16px}.newin .nl{margin-bottom:8px}.hero{padding-top:70px}}
-@media(max-width:700px){
-  .row.big .btn{min-height:56px;font-size:18px;padding:0 20px}
-  .newin{margin-top:16px;margin-right:-20px}
-  .nrow{overflow-x:auto;padding:0 20px 10px 0;scroll-snap-type:x mandatory;scrollbar-width:none}
-  .nrow::-webkit-scrollbar{display:none}
-  .ncard{flex-basis:118px;scroll-snap-align:start}
-}
 @media(max-width:820px){
   .mapwrap{grid-template-columns:minmax(0,1fr)}
 }
@@ -515,19 +496,10 @@ footer{position:relative;z-index:5;display:flex;justify-content:space-between;fl
     <div class="inner">
       <span class="tag drop rv">Season 01 is out now</span>
       <h1 class="title" aria-label="Vael"><span>V</span><span>a</span><span>e</span><span>l</span></h1>
-      <p class="lede bubble rv">Cosy clothes made by gnomes in a burrow. Every order plants a little gnome in the valley, wearing what you bought.</p>
-      <div class="row big rv">
-        <a class="btn" href="#top" data-shop><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7z" fill="#fff6e6" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Shop the drop</a>
+      <p class="lede bubble rv">Cosy clothes, made by gnomes in a burrow. Every order plants a little gnome in the valley, wearing what you bought.</p>
+      <div class="row rv">
+        <a class="btn" href="#top" data-shop>Step inside the shop</a>
         <a class="btn alt" href="#gem" data-to="#gem">How it works</a>
-      </div>
-      <div class="newin rv" aria-label="New in Season 01">
-        <span class="nl">New in</span>
-        <div class="nrow">
-          <button type="button" class="ncard" data-cat="hoodies" data-pid="moose-hoodie" data-col="purple"><img src="img/moose-hoodie-purple.jpg" alt="Moose and Paul Hoodie in purple" loading="lazy"><b>Moose &amp; Paul Hoodie</b><span>$89</span></button>
-          <button type="button" class="ncard" data-cat="shirts" data-pid="burrow-tee" data-col="cream"><img src="img/burrow-tee-cream.jpg" alt="Burrow Tee in cream" loading="lazy"><b>Burrow Tee</b><span>$45</span></button>
-          <button type="button" class="ncard" data-cat="pants" data-pid="valley-trackies" data-col="green"><img src="img/valley-trackies-green.jpg" alt="Valley Trackies in green" loading="lazy"><b>Valley Trackies</b><span>$75</span></button>
-          <button type="button" class="ncard" data-cat="socks" data-pid="mushroom-socks" data-col="pink"><img src="img/mushroom-socks-pink.jpg" alt="Mushroom Socks in pink" loading="lazy"><b>Mushroom Socks</b><span>$18</span></button>
-        </div>
       </div>
     </div>
     <div class="hint" aria-hidden="true"><i></i>scroll</div>
