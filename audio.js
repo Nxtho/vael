@@ -186,18 +186,17 @@ function tick() {
   o.frequency.value = 1500; o.connect(g).connect(sfxBus); env(g, t, .001, .03, .04); o.start(t); o.stop(t + .06);
 }
 
-// a little gnome fart: wobbly low buzz with a falling pitch and a puff of breath noise
+// a cute little toot: short, higher pitch, a soft flutter and a tiny upward squeak at the end
 function fart() {
-  if (!on) return; const t = ctx.currentTime, dur = .35 + Math.random() * .4, base = 95 + Math.random() * 50;
+  if (!on) return; const t = ctx.currentTime, dur = .16 + Math.random() * .14, base = 300 + Math.random() * 110;
   const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(), flut = ctx.createOscillator(), fg = ctx.createGain();
-  o.type = 'sawtooth'; o.frequency.setValueAtTime(base * 1.25, t); o.frequency.exponentialRampToValueAtTime(base * .7, t + dur);
-  flut.type = 'square'; flut.frequency.setValueAtTime(24 + Math.random() * 10, t); flut.frequency.linearRampToValueAtTime(14, t + dur);
-  fg.gain.value = .5; flut.connect(fg).connect(g.gain);
-  lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 3;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55, t + .03); g.gain.setValueAtTime(.55, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur);
-  o.connect(lp).connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + .05); flut.start(t); flut.stop(t + dur + .05);
-  const n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.frequency.value = 260; f.Q.value = 1.2;
-  n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .02, dur * .8, .25); n.start(t); n.stop(t + dur + .1);
+  o.type = 'triangle'; o.frequency.setValueAtTime(base * .9, t); o.frequency.linearRampToValueAtTime(base * 1.08, t + dur * .35); o.frequency.exponentialRampToValueAtTime(base * .78, t + dur * .8); o.frequency.exponentialRampToValueAtTime(base * 1.3, t + dur);
+  flut.type = 'sine'; flut.frequency.value = 38 + Math.random() * 10; fg.gain.value = .22; flut.connect(fg).connect(g.gain);
+  lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 2;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.42, t + .015); g.gain.setValueAtTime(.42, t + dur * .75); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(lp).connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + .03); flut.start(t); flut.stop(t + dur + .03);
+  const n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5;
+  n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .01, dur * .6, .06); n.start(t); n.stop(t + dur + .05);
 }
 function boing() {
   if (!on) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
