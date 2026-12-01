@@ -590,7 +590,8 @@ loadModel('duck.json', gltf => {
   toonify(gltf.scene, {line: .8});
   for (let i = 0; i < 6; i++) {
     const d = gltf.scene.clone(true); d.scale.setScalar(R(.9, 1.1)); scene.add(d); playAll(d, gltf.animations, R(.8, 1.1), R(0, 1));
-    ducks.push(i < 3 ? {o: d, pond: true, a: R(0, 6), r: R(1.1, 2.1), w: R(.12, .22) * (i % 2 ? 1 : -1)} : {o: d, pond: false, u: R(.62, .96), du: R(.003, .006) * (i % 2 ? 1 : -1), off: R(-.5, .5)});
+    const dm = []; d.traverse(o => { if (o.isMesh) dm.push(o); });
+    ducks.push(i < 3 ? {o: d, meshes: dm, hop: 0, pond: true, a: R(0, 6), r: R(1.1, 2.1), w: R(.12, .22) * (i % 2 ? 1 : -1)} : {o: d, meshes: dm, hop: 0, pond: false, u: R(.62, .96), du: R(.003, .006) * (i % 2 ? 1 : -1), off: R(-.5, .5)});
   }
 });
 // chimney smoke
@@ -666,7 +667,7 @@ const SCARED = ['Eep!', 'AAH!', 'Oh no', 'Not the face!', 'Sorry!', '...oops', '
 const scare = (o, yaw, onRun) => {
   sfx.voice(); setTimeout(() => sfx.fart(), 180);
   const back = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  setTimeout(() => { for (let k = 0; k < 7; k++) { const p = puffs.find(q => !q.visible); if (!p) break; p.visible = true;
+  setTimeout(() => { for (let k = 0; k < 7; k++) { const p = puffs.find(q => !q.visible); if (!p) break; p.visible = true; p.material.color.set(0xffffff);
     p.position.copy(o.position).addScaledVector(back, .25).add(V.set(R(-.08, .08), .3 + R(0, .1), R(-.08, .08)));
     Object.assign(p.userData, {life: 0, dur: R(1.1, 1.8), s0: R(.18, .3)}); p.userData.v.copy(back).multiplyScalar(R(.2, .55)).add(V.set(R(-.15, .15), R(.15, .4), R(-.15, .15))); } }, 200);
   // run off, away from whoever poked it
@@ -757,6 +758,9 @@ addEventListener('click', e => {
   if (e.target.closest('a,button,input,.card,nav,#denui,#pview,#cartui,#checkout,#sizeui')) return;
   if (mode === 'den') { if (pviewOpen) return; if (denHover) openHot(denHover); else if (denOpen) closeCard(); return; }
   if (mode !== 'valley') return;
+  ray.setFromCamera(ptr, camera);
+  { const d = duckAt(); if (d) { d.hop = 1; sfx.quack(); bubble.textContent = DUCK_SAYS[Math.floor(Math.random() * DUCK_SAYS.length)]; bubbleG = d; bubbleT = 1.5; bubble.classList.add('on'); return; } }
+  if (moose.o && ray.intersectObjects(moose.meshes, false).length && Math.random() < 1 / 6) { sneezeMoose(); return; }
   if (moose.o && ray.setFromCamera(ptr, camera) == null && ray.intersectObjects(moose.meshes, false).length) { moose.hop = 1; sfx.voice(); bubble.textContent = MOOSE_SAYS[Math.floor(Math.random() * MOOSE_SAYS.length)]; bubbleG = {o: moose.o}; bubbleT = 2.6; bubble.classList.add('on'); return; }
   const rr = plantedAt(); if (rr) { pokePlanted(rr); return; }
   const g = gnomeAt();
@@ -768,6 +772,37 @@ addEventListener('click', e => {
   if (hoverGem) poke();
 });
 
+
+/* ---------------- silly bits: trips, duck pokes, moose sneezes, gnome party ---------------- */
+const DUCK_SAYS = ['Quack.', 'QUACK!', 'Rude.', 'Hmph.', 'Quack quack', 'Do you mind?'];
+const TRIP_SAYS = ['Oof', 'Ow!', "I'm ok!", 'Who put that there', 'Nobody saw that'];
+// fall flat on the face, lie there a sec, pop back up. tripT runs 1.7 -> 0
+const tripPose = (o, tt) => { o.rotation.order = 'YXZ'; if (tt <= 0) { o.rotation.x = 0; return; } const e = 1.7 - tt;
+  o.rotation.x = e < .22 ? (e / .22) * 1.45 : tt > .45 ? 1.45 : (tt / .45) * 1.45; };
+const dust = o => { for (let k = 0; k < 5; k++) { const p = puffs.find(q => !q.visible); if (!p) break; p.visible = true; p.material.color.set(0xcdb89a);
+  p.position.copy(o.position).add(V.set(R(-.25, .25), .08, R(-.25, .25))); Object.assign(p.userData, {life: 0, dur: R(.7, 1.1), s0: R(.12, .2)}); p.userData.v.set(R(-.4, .4), R(.1, .3), R(-.4, .4)); } };
+const trip = (g, say = true) => { if (g.tripT > 0) return; g.tripT = 1.7; g.hop = 0; setTimeout(() => { sfx.oof(); dust(g.o); }, 200);
+  if (say && Math.random() < .7) { bubble.textContent = TRIP_SAYS[Math.floor(Math.random() * TRIP_SAYS.length)]; bubbleG = g; bubbleT = 1.6; bubble.classList.add('on'); } };
+const duckAt = () => { for (const d of ducks) if (ray.intersectObjects(d.meshes, false).length) return d; return null; };
+const sneezeMoose = () => { moose.hop = 1; sfx.sneeze(); bubble.textContent = 'Ah... ah...'; bubbleG = {o: moose.o}; bubbleT = 1.2; bubble.classList.add('on');
+  setTimeout(() => { bubble.textContent = 'ACHOO!'; bubbleG = {o: moose.o}; bubbleT = 1.6; bubble.classList.add('on'); moose.hop = 1;
+    const mp = moose.o.position; for (let k = 0; k < 8; k++) { const p = puffs.find(q => !q.visible); if (!p) break; p.visible = true; p.material.color.set(0xe9f4ff);
+      p.position.copy(mp).add(V.set(Math.sin(moose.yaw) * .9, .9, Math.cos(moose.yaw) * .9)); Object.assign(p.userData, {life: 0, dur: R(.6, 1), s0: R(.12, .22)}); p.userData.v.set(Math.sin(moose.yaw) * R(1.5, 2.5) + R(-.4, .4), R(-.1, .3), Math.cos(moose.yaw) * R(1.5, 2.5) + R(-.4, .4)); }
+    for (const g of gnomes) if (g.o.visible && Math.hypot(g.x - moose.x, g.z - moose.z) < 7) trip(g, false);
+    for (const r of planted) if (Math.hypot(r.x - moose.x, r.z - moose.z) < 7) trip(r, false); }, 680); };
+// type "party" anywhere: every gnome hops and spins, confetti, a little tune
+let keyBuf = '', partyT = 0;
+addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; keyBuf = (keyBuf + (e.key || '')).slice(-5).toLowerCase();
+  if (keyBuf === 'party' && partyT <= 0) { partyT = 8; keyBuf = ''; sfx.party(); toast('Gnome party!'); } });
+const updateFun = dt => {
+  if (partyT > 0) { partyT -= dt;
+    for (const g of [...gnomes.filter(q => q.o.visible), ...planted]) { if (g.hop <= 0 && Math.random() < dt * 3) { g.hop = 1; if (g.spinT !== undefined) g.spinT = 1; } }
+    for (let k = 0; k < 3; k++) if (Math.random() < dt * 9) { camera.getWorldDirection(_v); _v.multiplyScalar(R(3, 6)).add(camera.position).add(V.set(R(-2.5, 2.5), R(-.5, 1.8), R(-1, 1))); spawn(_v, true); }
+    if (partyT > 0 && Math.random() < dt * .5) sfx.party(); }
+  // now and then a gnome near the camera trips over its own feet
+  for (const g of gnomes) { if (g.tripT > 0) g.tripT = Math.max(0, g.tripT - dt); else if (g.o.visible && partyT <= 0 && Math.random() < dt * .004 && g.o.position.distanceTo(camera.position) < 22) trip(g); }
+  for (const r of planted) { if (r.tripT > 0) r.tripT = Math.max(0, r.tripT - dt); }
+};
 /* ---------------- camera journey: one key per section ---------------- */
 const HP = Math.PI / 2;
 const KEYS = [ // camera position, look target, sword tilt, sword spin (half turns)
@@ -1104,13 +1139,13 @@ const PL_SAYS = n => [`I'm ${n}!`, `${n}, nice to meet you`, 'Like my fit?', 'Fr
 const updatePlanted = dt => {
   for (const r of planted) {
     if (r.idle > 0) { r.idle -= dt; if (r.idle <= 0) { r.tx = r.hx; r.tz = r.hz; for (let k = 0; k < 8; k++) { const a = R(0, 6.28), d = R(1, 3.2), x = r.hx + Math.cos(a) * d, z = r.hz + Math.sin(a) * d; if (clearSpot(x, z) && clearLine(r.x, r.z, x, z)) { r.tx = x; r.tz = z; break; } } } }
-    const dx = r.tx - r.x, dz = r.tz - r.z, d = Math.hypot(dx, dz), moving = r.idle <= 0 && d > .05;
+    const dx = r.tx - r.x, dz = r.tz - r.z, d = Math.hypot(dx, dz), moving = r.idle <= 0 && d > .05 && !(r.tripT > 0);
     r.fleeT = Math.max(0, (r.fleeT || 0) - dt);
     if (moving) { const st = Math.min(d, dt * (r.fleeT > 0 ? 3 : 1.1)); r.x += dx / d * st; r.z += dz / d * st; const ty = Math.atan2(dx, dz); r.yaw += Math.atan2(Math.sin(ty - r.yaw), Math.cos(ty - r.yaw)) * Math.min(1, dt * 6); }
     else if (r.idle <= 0) r.idle = R(2, 6);
     r.hop = Math.max(0, r.hop - dt * 2.2);
     const y = groundY(r.x, r.z) + Math.sin(Math.min(1, r.hop) * Math.PI) * .45;
-    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); settle(r, moving, r.fleeT > 0 ? 2.6 : 1.25);
+    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); settle(r, moving, r.fleeT > 0 ? 2.6 : 1.25); tripPose(r.o, r.tripT || 0);
     r.tag.position.set(r.x, y + 1.08, r.z);
     r.tag.material.opacity = THREE.MathUtils.clamp((40 - camera.position.distanceTo(r.o.position)) / 10, 0, 1); r.tag.visible = renderPass.scene === scene;
   }
@@ -1457,7 +1492,7 @@ const frame = time => {
     if (tgt) { const nx0 = g.route[Math.min(g.ri + 1, g.route.length - 1)] || tgt, sx = nx0.x - tgt.x, sz = nx0.z - tgt.z, sl = Math.hypot(sx, sz) || 1;
       const ox = g.state === 'going' && g.ri >= g.route.length - 2 ? 0 : -sz / sl * g.off, oz = g.state === 'going' && g.ri >= g.route.length - 2 ? 0 : sx / sl * g.off;
       dx = tgt.x + ox - g.x; dz = tgt.z + oz - g.z; d = Math.hypot(dx, dz); if (d < .3) g.ri++; }
-    const moving = d > .05 && g.idle <= 0 && g.look <= 0;
+    const moving = d > .05 && g.idle <= 0 && g.look <= 0 && !(g.tripT > 0);
     const want = g.look > 0 ? Math.atan2(camera.position.x - g.x, camera.position.z - g.z) : g.idle > 0 ? g.yaw + Math.sin(t * 2 + g.off * 9) * .02 : Math.atan2(dx, dz);
     let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
     g.fleeT = Math.max(0, (g.fleeT || 0) - dt);
@@ -1465,7 +1500,7 @@ const frame = time => {
     if (d > 1e-4) { g.x += dx / d * step; g.z += dz / d * step; }
     g.hop = Math.max(0, g.hop - dt * 1.8);
     g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
-    settle(g, moving, Math.max(.4, step / Math.max(dt, 1e-3) / 1.6));
+    settle(g, moving, Math.max(.4, step / Math.max(dt, 1e-3) / 1.6)); tripPose(g.o, g.tripT || 0);
   }
   if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
     bubble.style.transform = `translate(${(_v.x * .5 + .5) * innerWidth}px, ${(-_v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`; if (bubbleT <= 0) bubble.classList.remove('on'); }
@@ -1473,11 +1508,12 @@ const frame = time => {
     const hb = !hg && burrowMeshes.length && ray.intersectObjects(burrowMeshes, false).length > 0;
     if (hb !== hoverBurrow) { hoverBurrow = hb; document.body.classList.toggle('hoverhot', hb); hint.textContent = 'Step inside the shop'; hint.classList.toggle('on', hb); } }
   // ducks paddle round the pond and drift along the river
-  updateMoose(dt); updatePlanted(dt); updatePuffs(dt); if (pviewOpen) renderProduct(dt);
+  updateMoose(dt); updatePlanted(dt); updatePuffs(dt); updateFun(dt); if (pviewOpen) renderProduct(dt);
   for (const d of ducks) {
-    if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w) ; }
+    d.hop = Math.max(0, d.hop - dt * 1.6);
+    if (d.pond) { d.a += d.w * dt; const x = pond.position.x + Math.cos(d.a) * d.r * 1.2, z = pond.position.z + Math.sin(d.a) * d.r; d.o.position.set(x, pond.position.y + .04, z); d.o.rotation.y = Math.atan2(-Math.sin(d.a) * d.w, Math.cos(d.a) * d.w); d.o.position.y += Math.sin(d.hop * Math.PI) * .4; d.o.rotation.z = Math.sin(d.hop * 18) * d.hop * .3; }
     else { d.u += d.du * dt; if (d.u > .97 || d.u < .6) d.du *= -1; const p = riverIn.getPointAt(d.u), tg = riverIn.getTangentAt(d.u);
-      d.o.position.set(p.x - tg.z * d.off, groundY(p.x, p.z) + .07, p.z + tg.x * d.off); d.o.rotation.y = Math.atan2(tg.x * Math.sign(d.du), tg.z * Math.sign(d.du)); }
+      d.o.position.set(p.x - tg.z * d.off, groundY(p.x, p.z) + .07, p.z + tg.x * d.off); d.o.rotation.y = Math.atan2(tg.x * Math.sign(d.du), tg.z * Math.sign(d.du)); d.o.position.y += Math.sin(d.hop * Math.PI) * .4; d.o.rotation.z = Math.sin(d.hop * 18) * d.hop * .3; }
   }
   if (ducks.length && t - lastQuack > 14 && Math.random() < dt * .15 && camera.position.distanceTo(pond.position) < 18) { lastQuack = t; sfx.quack(); }
   // chimney smoke puffs
@@ -1529,4 +1565,4 @@ const frame = time => {
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};
+if (SNAP) window.__vael = {gnomes, camera, moose, planted, PRODUCTS, cart, openCategory, getMode: () => mode, validName, funTest: k => { if (k === "trip") trip(planted[0]); if (k === "sneeze") sneezeMoose(); if (k === "party") { partyT = 8; toast("Gnome party!"); } if (k === "duck") { const d = ducks[0]; d.hop = 1; } return k; }, scareTest: () => { const r = planted[0]; if (r) { const m = Math.random; Math.random = () => .05; pokePlanted(r); Math.random = m; return [r.x, r.z]; } }, openCart, openCheckout, openSG};

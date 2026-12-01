@@ -198,6 +198,19 @@ function fart() {
   const n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5;
   n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .01, dur * .6, .06); n.start(t); n.stop(t + dur + .05);
 }
+
+// moose sneeze: a rising "ah... ah..." then a burst of noise
+function sneeze() {
+  if (!on) return; const t = ctx.currentTime + .01;
+  syllable(t, 300, .22, .8); syllable(t + .32, 360, .26, .9);
+  const n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1); f.type = 'bandpass'; f.frequency.setValueAtTime(2600, t + .66); f.frequency.exponentialRampToValueAtTime(700, t + .95); f.Q.value = .8;
+  n.connect(f).connect(ng).connect(sfxBus); env(ng, t + .66, .01, .22, .6); n.start(t + .66); n.stop(t + 1.1);
+  syllable(t + .68, 230, .16, 1);
+}
+// gnome trips over: a low little "oof" and a soft thud
+function oof() { if (!on) return; const t = ctx.currentTime + .01; syllable(t, 250, .14, .8); land(); }
+// party: a quick bouncy arpeggio run
+function party() { if (!on) return; const t = ctx.currentTime; [72, 76, 79, 84, 79, 76, 81, 84, 88].forEach((m, i) => pluck(t + i * .11, m, .18, sfxBus)); }
 function boing() {
   if (!on) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(660, t + .12); o.frequency.exponentialRampToValueAtTime(440, t + .2);
@@ -287,4 +300,4 @@ function reel() { if (!on) return; const t = ctx.currentTime; for (let i = 0; i 
   o.connect(g).connect(sfxBus); env(g, t + i * .035, .001, .02, .02); o.start(t + i * .035); o.stop(t + i * .035 + .03); } }
 function whiff() { if (!on) return; const t = ctx.currentTime, n = ctx.createBufferSource(), ng = ctx.createGain(), f = ctx.createBiquadFilter(); n.buffer = noiseBuffer(1);
   f.type = 'bandpass'; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(3000, t + .25); n.connect(f).connect(ng).connect(sfxBus); env(ng, t, .01, .12, .25); n.start(t); n.stop(t + .4); }
-export const sfx = {fart, plop, reel, whiff, setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};
+export const sfx = {sneeze, oof, party, fart, plop, reel, whiff, setOn, isOn: () => on, update, chime, tink, pop, tick, boing, land, swish, voice, quack, setDen};
