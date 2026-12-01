@@ -346,9 +346,34 @@ for (const pts of riverParts) {
   ribbon(pts, 2.85, .035, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -4), false);
   ribbon(pts, 2.45, .05, riverMat, false);
 }
+// soft dirt for the paths: patchy colour, a few pebbles, edges that wobble and fade into the grass (no ink outline)
+const pathU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {uLight: {value: 1}}]);
+const dirtMat = () => offsetMat(new THREE.ShaderMaterial({uniforms: pathU, fog: true, transparent: true, depthWrite: false,
+  vertexShader: `varying vec2 vUv; varying vec2 vW;
+    #include <fog_pars_vertex>
+    void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.); vW = wp.xz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: `uniform float uLight; varying vec2 vUv; varying vec2 vW;
+    #include <fog_pars_fragment>
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    void main(){
+      float big = n(vW * .9), mid = n(vW * 3.1), fine = n(vW * 9.);
+      float e = abs(vUv.x - .5) * 2. + (big - .5) * .45 + (mid - .5) * .25;
+      float a = smoothstep(1.02, .5, e);
+      vec3 dirt = mix(vec3(.76, .57, .36), vec3(.62, .44, .27), smoothstep(.3, .8, mid));
+      dirt = mix(dirt, vec3(.84, .68, .47), smoothstep(.55, .9, fine) * .45);
+      dirt = mix(dirt, vec3(.36, .64, .33), smoothstep(.55, .95, e) * .7);               // grass creeping in at the edges
+      float peb = step(.965, h(floor(vW * 7.))) * smoothstep(.75, .3, e);                 // the odd pebble
+      dirt = mix(dirt, vec3(.86, .84, .8), peb * .8);
+      gl_FragColor = vec4(dirt * uLight, a * .97);
+      #include <fog_fragment>
+      #include <colorspace_fragment>
+    }`}), -5);
 // dirt path from the burrow to the sword hill
 for (const [a, b] of EDGES) { if (a === 'BN') continue; const sp = EP[a + '>' + b];
-  ribbon(sp, 1.02, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sp, .8, .04, offsetMat(toon(0xd8b07a), -5)); }
+  ribbon(sp, 1.45, .04, dirtMat()); }
 
 /* ---------------- bushes and toadstools ---------------- */
 const bushSpots = [...pickSpots(40, 8, 55), ...riverPts.filter((_, i) => i % 17 === 5).map(p => { const a = R(0, 6.28); return [p.x + Math.cos(a) * 3.4, 0, p.z + Math.sin(a) * 3.4]; }).filter(([x, , z]) => !blocked(x, z)).map(([x, , z]) => [x, groundY(x, z), z])];
@@ -594,7 +619,7 @@ loadModel('village2.json', gltf => {
   [[.95, 4.6], [3.9, 4.4]].forEach(([a, r]) => { const x = VC.x + Math.cos(a) * r, z = VC.z + Math.sin(a) * r; put('WashLine', x, z, toPlaza(x, z) + Math.PI / 2, 1.1); });
   [[2.4, 5.2], [5.4, 5.6]].forEach(([a, r]) => { const x = VC.x + Math.cos(a) * r, z = VC.z + Math.sin(a) * r; put('Cart', x, z, a, 1); });
   const ringPts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; ringPts.push(new THREE.Vector3(VC.x + Math.cos(a) * 9.5, 0, VC.z + Math.sin(a) * 9.5)); }
-  ribbon(ringPts, 1.5, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(ringPts, 1.2, .04, offsetMat(toon(0xd8b07a), -5));
+  ribbon(ringPts, 1.6, .04, dirtMat());
   addSmoke(smokeSources);
   // picket fences around the outer ring, in gaps between houses
   onKit(() => { const sp = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; if (i % 3 === 0) continue; sp.push([VC.x + Math.cos(a) * 17.5, 0, VC.z + Math.sin(a) * 17.5, a]); }
@@ -781,7 +806,7 @@ const paint = f => {
   placeSky(sunG, -.32, lerp(.11, -.12, Math.min(1, tod / 1.25)));
   sunG.visible = tod < 1.3;
   placeSky(moonG, .45, lerp(-.1, .32, night)); moonG.visible = night > .01;
-  starMat.opacity = night; waterU.uLight.value = 1 - night * .55;
+  starMat.opacity = night; waterU.uLight.value = 1 - night * .55; pathU.uLight.value = 1 - night * .6;
   ffMat.opacity = night;
   const sd = new THREE.Vector3().subVectors(sunG.position, new THREE.Vector3()).normalize();
   sunL.position.copy(SWORD).addScaledVector(sd.y > .15 ? sd : V.set(-.4, .8, .45).normalize(), 60); sunL.target.position.copy(SWORD);
