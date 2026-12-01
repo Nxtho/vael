@@ -193,7 +193,7 @@ const YARD = burLocal(0, 0, BUR.cut + 2.4), FLAGP = burLocal(4.2, 0, BUR.cut + 2
 const VC = new THREE.Vector3(-17, 0, -50);                       // the village, off in the distance
 const NODES = {D: [YARD.x, YARD.z], FLG: [FLAGP.x, FLAGP.z], M: [14.6, -21.5], PN: [-2.2, -13.6], BN: [BNORTH.x, BNORTH.z], BS: [BSOUTH.x, BSOUTH.z],
   H: [1.4, -2.8], P: [-2.6, -4.1], W: [-8.8, -3.4], FL: [-6.2, 3.3], F: [1.2, 4.5], FR: [6.6, 1.7]};
-const EDGES = [['D', 'FLG'], ['D', 'M', [[13.8, -11.8], [15.2, -17.5]]], ['D', 'PN'], ['D', 'BN'], ['BN', 'BS'], ['BS', 'H'], ['H', 'P'], ['P', 'W'], ['W', 'FL'], ['FL', 'F'], ['F', 'H'], ['F', 'FR'], ['FR', 'H']];
+const EDGES = [['D', 'M', [[9.6, -8.9], [13.6, -10.6], [15.6, -16.5]]], ['D', 'PN'], ['D', 'BN'], ['BN', 'BS'], ['BS', 'H'], ['H', 'P'], ['P', 'W']];
 const EP = {}, ADJ = {}; let netPts = [];
 for (const [a, b, via = []] of EDGES) {
   const A = NODES[a], B = NODES[b], mid = [(A[0] + B[0]) / 2 + R(-.9, .9), (A[1] + B[1]) / 2 + R(-.9, .9)];
@@ -307,7 +307,7 @@ const fCols = [0xffffff, 0xff9fb0, 0xffffff, 0xc9a7ff, 0xffe08a, 0x9fd8ff].map(c
 onKit(() => kitInstanced('Flower', flowerSpots, () => R(.8, 1.15), .9, {PetalTint: fCols}, .8));
 // rocks
 /* ---------------- river: sandy banks, ink edge, flowing toon water ---------------- */
-const ribbon = (pts, width, lift, mat) => {
+const ribbon = (pts, width, lift, mat, both = true) => {
   const pos = [], uv = [], idx = []; let dist = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
@@ -317,6 +317,7 @@ const ribbon = (pts, width, lift, mat) => {
     if (i < pts.length - 1) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  if (both) mat.side = THREE.DoubleSide;   // strips are built facing down; double-siding makes them show
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
 };
 const offsetMat = (m, f) => { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = f; return m; };
@@ -336,14 +337,15 @@ const riverMat = offsetMat(new THREE.ShaderMaterial({uniforms: riverU, fog: fals
       #include <colorspace_fragment>
     }`}), -6);
 const riverParts = [riverIn.getSpacedPoints(360), riverOut.getSpacedPoints(200)];
+// river strips stay single-sided (so hidden) for now: they've never been on screen, and the banks need rework before they are
 for (const pts of riverParts) {
-  ribbon(pts, 3.9, .02, offsetMat(toon(0xe9d6a3), -2));
-  ribbon(pts, 2.85, .035, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -4));
-  ribbon(pts, 2.45, .05, riverMat);
+  ribbon(pts, 3.9, .02, offsetMat(toon(0xe9d6a3), -2), false);
+  ribbon(pts, 2.85, .035, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -4), false);
+  ribbon(pts, 2.45, .05, riverMat, false);
 }
 // dirt path from the burrow to the sword hill
 for (const [a, b] of EDGES) { if (a === 'BN') continue; const sp = EP[a + '>' + b];
-  ribbon(sp, 1.2, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sp, .95, .04, offsetMat(toon(0xd8b07a), -5)); }
+  ribbon(sp, 1.02, .025, offsetMat(new THREE.MeshBasicMaterial({color: 0x2b1d3a}), -3)); ribbon(sp, .8, .04, offsetMat(toon(0xd8b07a), -5)); }
 
 /* ---------------- bushes and toadstools ---------------- */
 const bushSpots = [...pickSpots(40, 8, 55), ...riverPts.filter((_, i) => i % 17 === 5).map(p => { const a = R(0, 6.28); return [p.x + Math.cos(a) * 3.4, 0, p.z + Math.sin(a) * 3.4]; }).filter(([x, , z]) => !blocked(x, z)).map(([x, , z]) => [x, groundY(x, z), z])];
@@ -610,8 +612,22 @@ const legs = nodes => { let pts = []; for (let i = 0; i < nodes.length - 1; i++)
 const nextLeg = g => {
   const opts = ADJ[g.at].filter(n => n !== g.prev), to = (opts.length ? opts : ADJ[g.at])[Math.floor(Math.random() * (opts.length || ADJ[g.at].length))];
   g.route = EP[g.at + '>' + to].slice(1); g.ri = 0; g.prev = g.at; g.at = to;
-  if (Math.random() < .2) { const a = R(0, 6.28), n = NODES[to], dx = n[0] + Math.cos(a) * R(1.5, 3), dz = n[1] + Math.sin(a) * R(1.5, 3);   // pop off the path to look at something
-    if (!wet(dx, dz) && !nearBurrow(dx, dz)) g.route.push(new THREE.Vector3(dx, 0, dz), new THREE.Vector3(n[0], 0, n[1])); }
+  if (Math.random() < .35) { const a = R(0, 6.28), n = NODES[to], dx = n[0] + Math.cos(a) * R(1.2, 2.6), dz = n[1] + Math.sin(a) * R(1.2, 2.6);   // pop off the path onto the grass for a look
+    if (clearSpot(dx, dz) && clearLine(n[0], n[1], dx, dz)) g.route.push(new THREE.Vector3(dx, 0, dz), new THREE.Vector3(n[0], 0, n[1])); }
+};
+
+// where a gnome can stand on the grass without walking into a tree, bush, rock, water or a building
+let OBST = null;
+const obstacles = () => OBST || (OBST = [...lolly.map(p => [p[0], p[2], 1.5]), ...pineSpots.map(p => [p[0], p[2], 1.3]), ...bushSpots.map(p => [p[0], p[2], 1.0]), ...rocks.map(p => [p[0], p[2], 1.0]), ...toadSpots.map(p => [p[0], p[2], .55]),
+  [FLAGP.x, FLAGP.z, .8], [13, -25, 5], [VC.x, VC.z, 16]]);
+const clearSpot = (x, z) => !wet(x, z) && !nearBurrow(x, z) && riverDist(x, z) > 2.2 && Math.hypot(x - POND.x, z - POND.z) > 5 && obstacles().every(([ox, oz, r]) => Math.hypot(x - ox, z - oz) > r);
+const clearLine = (x0, z0, x1, z1) => { for (let i = 1; i <= 6; i++) { const u = i / 6; if (!clearSpot(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u)) return false; } return true; };
+// stop on a standing frame instead of freezing mid-stride: let the run cycle finish its step, then hold
+const settle = (g, moving, rate) => {
+  if (!g.acts) g.acts = gnomeSrc ? gnomeSrc.animations.map(c => g.mx.existingAction(c)).filter(Boolean) : [];
+  if (moving || !g.acts.length) { g.mx.timeScale = moving ? rate : 0; return; }
+  const a = g.acts[0], half = a.getClip().duration / 2, ph = a.time % half, near = Math.min(ph, half - ph);
+  g.mx.timeScale = near < .025 ? 0 : 1.1;
 };
 const bees = [], flies = [];
 const nearFlowers = flowerSpots.filter(([x, , z]) => Math.hypot(x, z) < 14 && z < 1);
@@ -1021,7 +1037,7 @@ const tagTex = (text, me) => { const c = document.createElement('canvas'), g = c
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 const homeSpot = id => { let k = hashStr(id); for (let i = 0; i < 40; i++) { const a = k * 6.283, r = 4 + ((k * 7.3) % 1) * 16, x = Math.sin(a) * r, z = -6 - Math.cos(a) * r * .8;
-  if (!wet(x, z) && !nearBurrow(x, z) && riverDist(x, z) > 2 && groundY(x, z) < 1.2 && !planted.some(p => Math.hypot(p.hx - x, p.hz - z) < 1.6)) return [x, z]; k = hashStr(k + 'x' + i); } return [R(-4, 4), R(-4, 2)]; };
+  if (clearSpot(x, z) && groundY(x, z) < 1.2 && !planted.some(p => Math.hypot(p.hx - x, p.hz - z) < 1.6)) return [x, z]; k = hashStr(k + 'x' + i); } return [R(-4, 4), R(-4, 2)]; };
 const myIds = (() => { try { return JSON.parse(localStorage.getItem('vael-my-gnomes') || '[]'); } catch { return []; } })();
 const plantGnome = (row, fresh) => {
   if (!gnomeSrc) return null;
@@ -1039,13 +1055,13 @@ const growValley = async () => { (await store.list()).forEach(row => plantGnome(
 const PL_SAYS = n => [`I'm ${n}!`, `${n}, nice to meet you`, 'Like my fit?', 'Fresh from the shop', 'Hehe', 'Lovely day for it'];
 const updatePlanted = dt => {
   for (const r of planted) {
-    if (r.idle > 0) { r.idle -= dt; if (r.idle <= 0) { const a = R(0, 6.28), d = R(.5, 3); r.tx = r.hx + Math.cos(a) * d; r.tz = r.hz + Math.sin(a) * d; if (wet(r.tx, r.tz) || nearBurrow(r.tx, r.tz)) { r.tx = r.hx; r.tz = r.hz; } } }
+    if (r.idle > 0) { r.idle -= dt; if (r.idle <= 0) { r.tx = r.hx; r.tz = r.hz; for (let k = 0; k < 8; k++) { const a = R(0, 6.28), d = R(1, 3.2), x = r.hx + Math.cos(a) * d, z = r.hz + Math.sin(a) * d; if (clearSpot(x, z) && clearLine(r.x, r.z, x, z)) { r.tx = x; r.tz = z; break; } } } }
     const dx = r.tx - r.x, dz = r.tz - r.z, d = Math.hypot(dx, dz), moving = r.idle <= 0 && d > .05;
     if (moving) { const st = Math.min(d, dt * 1.1); r.x += dx / d * st; r.z += dz / d * st; const ty = Math.atan2(dx, dz); r.yaw += Math.atan2(Math.sin(ty - r.yaw), Math.cos(ty - r.yaw)) * Math.min(1, dt * 6); }
     else if (r.idle <= 0) r.idle = R(2, 6);
     r.hop = Math.max(0, r.hop - dt * 2.2);
     const y = groundY(r.x, r.z) + Math.sin(Math.min(1, r.hop) * Math.PI) * .45;
-    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); r.mx.timeScale = moving ? 1.25 : .0001;
+    r.o.position.set(r.x, y, r.z); r.o.rotation.y = r.yaw + (r.hop > 1 ? (r.hop - 1) * 10 : 0); settle(r, moving, 1.25);
     r.tag.position.set(r.x, y + 1.08, r.z);
     r.tag.material.opacity = THREE.MathUtils.clamp((40 - camera.position.distanceTo(r.o.position)) / 10, 0, 1); r.tag.visible = renderPass.scene === scene;
   }
@@ -1393,10 +1409,10 @@ const frame = time => {
     const want = g.look > 0 ? Math.atan2(camera.position.x - g.x, camera.position.z - g.z) : g.idle > 0 ? g.yaw + Math.sin(t * 2 + g.off * 9) * .02 : Math.atan2(dx, dz);
     let dy = want - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 6);
     const sp = (reduce ? .4 : 1) * g.speed, step = moving ? Math.min(d, sp * dt) : 0;
-    g.x += Math.sin(g.yaw) * step; g.z += Math.cos(g.yaw) * step;
+    if (d > 1e-4) { g.x += dx / d * step; g.z += dz / d * step; }
     g.hop = Math.max(0, g.hop - dt * 1.8);
     g.o.position.set(g.x, groundY(g.x, g.z) + Math.sin(g.hop * Math.PI) * .45, g.z); g.o.rotation.y = g.yaw + (1 - Math.cos(g.spinT * Math.PI)) * Math.PI;
-    g.mx.timeScale = moving ? Math.max(.4, step / Math.max(dt, 1e-3) / 1.6) : 0.0001;
+    settle(g, moving, Math.max(.4, step / Math.max(dt, 1e-3) / 1.6));
   }
   if (bubbleT > 0 && bubbleG) { bubbleT -= dt; _v.copy(bubbleG.o.position); _v.y += 1.15; _v.project(camera);
     bubble.style.transform = `translate(${(_v.x * .5 + .5) * innerWidth}px, ${(-_v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`; if (bubbleT <= 0) bubble.classList.remove('on'); }
