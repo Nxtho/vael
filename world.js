@@ -191,9 +191,12 @@ const BA = BRIDGE.clone().addScaledVector(BNRM, 2.9), BB = BRIDGE.clone().addSca
 const [BNORTH, BSOUTH] = BA.distanceTo(DOOR) < BB.distanceTo(DOOR) ? [BA, BB] : [BB, BA];
 const YARD = burLocal(0, 0, BUR.cut + 2.4), FLAGP = burLocal(4.2, 0, BUR.cut + 2.9);
 const VC = new THREE.Vector3(-17, 0, -50);                       // the village, off in the distance
-const NODES = {D: [YARD.x, YARD.z], FLG: [FLAGP.x, FLAGP.z], M: [14.6, -21.5], PN: [-2.2, -13.6], BN: [BNORTH.x, BNORTH.z], BS: [BSOUTH.x, BSOUTH.z],
+const VG = [VC.x + (-8.8 - VC.x) / Math.hypot(-8.8 - VC.x, -3.4 - VC.z) * 9.5, VC.z + (-3.4 - VC.z) / Math.hypot(-8.8 - VC.x, -3.4 - VC.z) * 9.5];   // where the road meets the village ring
+const NODES = {D: [YARD.x, YARD.z], FLG: [FLAGP.x, FLAGP.z], M: [12.5, -23.7], V: VG, PN: [-2.2, -13.6], BN: [BNORTH.x, BNORTH.z], BS: [BSOUTH.x, BSOUTH.z],
   H: [1.4, -2.8], P: [-2.6, -4.1], W: [-8.8, -3.4], FL: [-6.2, 3.3], F: [1.2, 4.5], FR: [6.6, 1.7]};
-const EDGES = [['D', 'M', [[9.6, -8.9], [13.6, -10.6], [15.6, -16.5]]], ['D', 'PN'], ['D', 'BN'], ['BN', 'BS'], ['BS', 'H'], ['H', 'P'], ['P', 'W']];
+// one loop round the pond (burrow, bridge, sword meadow, west, village, north road) plus the windmill spur
+const EDGES = [['D', 'M', [[9.6, -8.9], [13.6, -10.6], [15.4, -16.8]]], ['D', 'PN'], ['D', 'BN'], ['BN', 'BS'], ['BS', 'H'], ['H', 'P'], ['P', 'W'],
+  ['W', 'V', [[-11.4, -14], [-14.2, -27]]], ['PN', 'V', [[-5.6, -24], [-11, -35]]]];
 const EP = {}, ADJ = {}; let netPts = [];
 for (const [a, b, via = []] of EDGES) {
   const A = NODES[a], B = NODES[b], mid = [(A[0] + B[0]) / 2 + R(-.9, .9), (A[1] + B[1]) / 2 + R(-.9, .9)];
@@ -313,7 +316,7 @@ const ribbon = (pts, width, lift, mat, both = true) => {
     const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
     const tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
     if (i) dist += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
-    for (const s of [-1, 1]) { const x = p.x + nx * width / 2 * s, z = p.z + nz * width / 2 * s; pos.push(x, Math.max(groundY(x, z), groundY(p.x, p.z)) + lift, z); uv.push((s + 1) / 2, dist); }
+    for (const s of [-1, 1]) { const x = p.x + nx * width / 2 * s, z = p.z + nz * width / 2 * s; const gy = groundY(x, z), sl = Math.hypot(groundY(x + .2, z) - gy, groundY(x, z + .2) - gy) / .2; pos.push(x, gy + lift + Math.min(.3, sl * sl * .06), z); /* a touch more lift on steep bits (hill rims) so the strip doesn't tear into the slope */ uv.push((s + 1) / 2, dist); }
     if (i < pts.length - 1) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
